@@ -1,0 +1,3 @@
+pluginManagement { repositories { maven { url='https://maven.fabricmc.net/' }; gradlePluginPortal(); mavenCentral() } }
+rootProject.name='ARCHIPELAGO'
+include 'core','server-bukkit','client-fabric','tests','haven-rules','tide-watch','harbour-radio','island-post','harbour-chat','tide-brews'

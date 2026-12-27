@@ -1,0 +1,8 @@
+founded: true
+arrival: true
+resident: true
+renamed: true
+chart: true
+# Один анонс переименования за 30 минут. Повторный заезд одного игрока раз в сутки.
+rename-cooldown-minutes: 30
+resident-cooldown-minutes: 1440

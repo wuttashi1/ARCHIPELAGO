@@ -1,0 +1,11 @@
+name: HarbourRadio
+main: arch.addons.HarbourRadio
+version: 0.3.0-rc5
+api-version: '26.2'
+commands:
+  harbourradio:
+    description: Проверить подключение к Discord
+    permission: harbourradio.status
+permissions:
+  harbourradio.status:
+    default: op

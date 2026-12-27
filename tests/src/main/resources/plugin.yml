@@ -1,0 +1,5 @@
+name: TestProbe
+main: arch.probe.Probe
+version: 1.0.0
+api-version: '26.2'
+depend: [Archipelago]

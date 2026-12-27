@@ -1,0 +1,3 @@
+ruamel.yaml==0.19.1
+nbtlib==2.0.4
+javaproperties==0.8.2

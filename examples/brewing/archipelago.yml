@@ -1,0 +1,17 @@
+enabled: true
+recipes:
+  lighthouse_cider:
+    brew-difficulty: 3
+    potion-attributes:
+      color: aa5511
+      name: Сидр маяка
+    steps:
+      - type: cook
+        cauldron-type: water
+        ingredients:
+          - apple/4
+          - sweet_berries/2
+        cook-time: 5
+    modifiers:
+      alcohol: 4.0
+      toxins: 2.0

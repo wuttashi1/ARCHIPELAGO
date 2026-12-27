@@ -1,0 +1,10 @@
+name: TideWatch
+version: 0.3.0-rc2
+main: arch.addons.TideWatch
+api-version: '26.2'
+commands:
+  watchblock:
+    permission: tidewatch.inspect
+permissions:
+  tidewatch.inspect:
+    default: op

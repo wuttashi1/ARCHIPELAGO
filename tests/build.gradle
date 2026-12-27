@@ -1,0 +1,6 @@
+repositories { maven { url='https://hub.spigotmc.org/nexus/content/repositories/snapshots/' } }
+dependencies {
+    testImplementation files(rootProject.project(":server-bukkit").sourceSets.main.output)
+    testImplementation "org.spigotmc:spigot-api:26.2-R0.1-20260915.151451-13"
+    compileOnly 'org.spigotmc:spigot-api:26.2-R0.1-20260915.151451-13' }
+jar { archiveFileName='TestProbe.jar' }

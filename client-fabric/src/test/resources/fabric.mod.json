@@ -1,0 +1,4 @@
+{
+ "schemaVersion":1,"id":"archipelago_tests","name":"ARCHIPELAGO local checks","version":"0.1.0","environment":"client",
+ "entrypoints":{"client":["arch.client.GameChecks"]},"depends":{"archipelago":"*"}
+}

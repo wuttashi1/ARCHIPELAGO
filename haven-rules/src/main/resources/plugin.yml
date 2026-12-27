@@ -1,0 +1,4 @@
+name: HavenRules
+version: 0.3.0-rc2
+main: arch.addons.HavenRules
+api-version: '26.2'

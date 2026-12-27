@@ -1,0 +1,62 @@
+{
+  "game": "26.2",
+  "format": [
+    107,
+    1
+  ],
+  "levelType": "minecraft:normal",
+  "structures": true,
+  "nether": true,
+  "packs": [
+    {
+      "project": "lWDHr9jE",
+      "versionId": "CmzMQNDL",
+      "version": "3.0.25-datapack",
+      "file": "tectonic.zip",
+      "url": "https://cdn.modrinth.com/data/lWDHr9jE/versions/CmzMQNDL/tectonic-datapack-3.0.25.zip",
+      "sourceFile": "tectonic-datapack-3.0.25.zip",
+      "license": "MIT",
+      "sha512": "7b3c5dee391337b21bdfee5362f4a986417b4fffd6aa617dddaf3444b729b326e3651e7cd87cd7d68d39c301d28767648753784cd50f0a94eda904f85cd6d5bd",
+      "sourceHash": "7b3c5dee391337b21bdfee5362f4a986417b4fffd6aa617dddaf3444b729b326e3651e7cd87cd7d68d39c301d28767648753784cd50f0a94eda904f85cd6d5bd",
+      "dimension": "minecraft:overworld",
+      "priority": 1,
+      "minFormat": 1,
+      "maxFormat": 999
+    },
+    {
+      "project": "hl5OLM95",
+      "versionId": "SVRy1ecx",
+      "version": "3.7",
+      "file": "geophilic.zip",
+      "url": "https://cdn.modrinth.com/data/hl5OLM95/versions/SVRy1ecx/Geophilic%20v3.7.dp.zip",
+      "sourceFile": "Geophilic v3.7.dp.zip",
+      "license": "LicenseRef-All-Rights-Reserved",
+      "sha512": "7a361ddcc8d82a3d7a50611a8eb548f88e781fb856097ace222304558ccf06efcf99814872f2af3a0747b105467839ef6c557557c01caece2678ef4cf060161b",
+      "sourceHash": "7a361ddcc8d82a3d7a50611a8eb548f88e781fb856097ace222304558ccf06efcf99814872f2af3a0747b105467839ef6c557557c01caece2678ef4cf060161b",
+      "dimension": "minecraft:overworld",
+      "priority": 2,
+      "minFormat": 15,
+      "maxFormat": 121
+    },
+    {
+      "project": "aKCwCJlY",
+      "versionId": "OIcllpSf",
+      "version": "1.3.17",
+      "file": "structory.zip",
+      "url": "https://cdn.modrinth.com/data/aKCwCJlY/versions/OIcllpSf/Structory_v1.3.7.zip",
+      "sourceFile": "Structory_v1.3.7.zip",
+      "license": "LicenseRef-Stardust-Labs-License",
+      "sha512": "ac7d415d2000b531b82f3dc15eec598e13756f8c7d4de02bda02d40c85ef86e45da0f39a64500ad76952b20333e0d34765c99e3e23c172f089385bd206843fa6",
+      "sourceHash": "ac7d415d2000b531b82f3dc15eec598e13756f8c7d4de02bda02d40c85ef86e45da0f39a64500ad76952b20333e0d34765c99e3e23c172f089385bd206843fa6",
+      "dimension": "minecraft:overworld",
+      "priority": 3,
+      "minFormat": 48,
+      "maxFormat": [
+        107,
+        1
+      ]
+    }
+  ],
+  "netherProfile": "vanilla",
+  "fingerprint": "063f7ee76e78a64b8f50e9e675f5ec171b21d19e9aa9d47a33dd07a31f947dbe"
+}

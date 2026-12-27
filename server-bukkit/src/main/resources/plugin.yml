@@ -1,0 +1,52 @@
+name: Archipelago
+version: 0.3.0-rc9
+main: arch.server.Archipelago
+api-version: '26.2'
+load: STARTUP
+commands:
+  island:
+    permission: archipelago.use
+  archipelago:
+    aliases: [arch]
+    permission: archipelago.use
+permissions:
+  archipelago.admin.panel:
+    default: op
+  archipelago.journey:
+    default: true
+  archipelago.admin.starter:
+    default: op
+  archipelago.admin.travel:
+    default: op
+  archipelago.admin.worldgen:
+    default: op
+  archipelago.use:
+    default: true
+  archipelago.claim:
+    default: true
+  archipelago.bypass.protection:
+    default: false
+  archipelago.size.1000:
+    default: op
+  archipelago.size.1500:
+    default: op
+  archipelago.size.2000:
+    default: op
+  archipelago.bypass.cooldown:
+    default: op
+  archipelago.bypass.size:
+    default: op
+  archipelago.admin.create:
+    default: op
+  archipelago.admin.grant:
+    default: op
+  archipelago.admin.requests:
+    default: op
+  archipelago.admin.teleport:
+    default: op
+  archipelago.admin.queue:
+    default: op
+  archipelago.admin.reload:
+    default: op
+  archipelago.admin.audit:
+    default: op

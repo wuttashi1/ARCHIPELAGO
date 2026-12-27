@@ -1,0 +1,67 @@
+version: 1
+world:
+  name: archipelago
+  # The bootstrap sets the effective save name.
+islands:
+  sizes: [150, 300, 500, 1000, 1500, 2000]
+  cooldown-months: 6
+progression:
+  300: 10
+  500: 50
+protection:
+  enabled: true
+  water-buffer: 300
+generation:
+  max-concurrent-jobs: 1
+  tick-budget-ms: 5
+  mode: datapack
+  auto-setup: true
+  require-all-packs: true
+  auto-update: false
+  nether:
+    enabled: true
+    profile: vanilla
+    portal-safe-search: true
+    ownership-enabled: false
+scan:
+  max-radius: 32
+  min-area: 128
+  disk-mib: 320
+  overworld-per-tick: 1
+starter-island:
+  size: 1000
+  enabled: true
+  teleport-on-first-join: true
+  protection:
+    pvp: false
+    block-break: false
+    block-place: false
+    explosions: false
+    fireSpread: false
+    hostile-mob-spawning: false
+    fishing: true
+    boats: true
+    containers: false
+    switches: false
+    entities: false
+first-journey:
+  enabled: true
+  one-time-teleport:
+    enabled: true
+    starter-island-only: true
+    countdown-seconds: 5
+    cancel-on-movement: true
+    cancel-on-damage: true
+    consume-on-natural-arrival: true
+  starter-boat:
+    enabled: true
+  navigation:
+    enabled: true
+    compass: true
+    hud: true
+    show-distance: true
+players:
+  afk-timeout-seconds: 300
+administration:
+  op-bypass-size-limit: true
+  op-bypass-cooldown: true

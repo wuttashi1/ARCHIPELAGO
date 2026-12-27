@@ -1,0 +1,144 @@
+subprojects {
+    apply plugin: 'java'
+    group='arch'
+    version='0.3.0-rc9'
+    repositories { mavenCentral() }
+    java.toolchain.languageVersion=JavaLanguageVersion.of(25)
+    tasks.withType(JavaCompile).configureEach { options.encoding='UTF-8' }
+    tasks.withType(Jar).configureEach { preserveFileTimestamps=false; reproducibleFileOrder=true }
+    if (!(name in ['core','haven-rules','tide-watch','harbour-radio','harbour-chat','tide-brews'])) dependencies { implementation project(':core') }
+}
+project(':core'){
+    processResources { exclude 'diabolical-islands-26.2.zip' }
+    configurations { packDeps }
+    dependencies {
+        compileOnly 'com.google.code.gson:gson:2.13.2'
+        packDeps('com.google.code.gson:gson:2.13.2'){ transitive=false }
+    }
+    tasks.register('installer',Jar){
+        archiveFileName='Worldgen.jar'
+        destinationDirectory=rootProject.layout.projectDirectory.dir('bootstrap')
+        manifest { attributes 'Main-Class':'arch.Packs' }
+        from sourceSets.main.output
+        from {configurations.packDeps.collect {zipTree(it)}}
+        include 'arch/Packs*','com/google/gson/**','worldgen.lock.json','META-INF/LICENSE*'
+    }
+}
+configure([project(':server-bukkit'),project(':client-fabric')]){
+    jar {
+        def mapping = project.layout.buildDirectory.file('private-mapping.txt').get().asFile
+        outputs.file(mapping)
+        doLast { Protect.jar(archiveFile.get().asFile, mapping) }
+        from project(':core').sourceSets.main.output
+        from rootProject.file('THIRD_PARTY_NOTICES.md')
+        destinationDirectory=rootProject.layout.projectDirectory.dir('dist')
+        archiveFileName="ARCHIPELAGO-${project.name=='client-fabric'?'Fabric':'Paper-Spigot'}-26.2.jar"
+    }
+}
+project(':server-bukkit'){
+    repositories { maven { url='https://hub.spigotmc.org/nexus/content/repositories/snapshots/' } }
+    configurations { embedded }
+    dependencies {
+        compileOnly 'org.spigotmc:spigot-api:26.2-R0.1-20260915.151451-13'
+        embedded 'org.xerial:sqlite-jdbc:3.50.3.0'
+    }
+    jar {
+        from { configurations.embedded.findAll{it.name.startsWith('sqlite')}.collect{zipTree(it)} }
+        exclude 'META-INF/versions/**','META-INF/*.SF','META-INF/*.RSA'
+    }
+}
+project(':tests'){
+    dependencies {
+        testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
+        testRuntimeOnly 'org.xerial:sqlite-jdbc:3.50.3.0'
+    }
+    test { useJUnitPlatform(); maxHeapSize='512m'; testLogging.showStandardStreams=true }
+}
+
+configure([project(':haven-rules'),project(':tide-watch'),project(':harbour-radio'),project(':island-post'),project(':harbour-chat'),project(':tide-brews')]){
+    repositories { maven { url='https://hub.spigotmc.org/nexus/content/repositories/snapshots/' } }
+    dependencies { compileOnly 'org.spigotmc:spigot-api:26.2-R0.1-20260915.151451-13' }
+    jar {
+        archiveFileName=['haven-rules':'HavenRules','tide-watch':'TideWatch','harbour-radio':'HarbourRadio','island-post':'IslandPost','harbour-chat':'HarbourChat','tide-brews':'TideBrews'][project.name]+'-26.2.jar'
+        destinationDirectory=rootProject.layout.projectDirectory.dir('dist')
+    }
+}
+project(':harbour-radio') {
+    dependencies { compileOnly 'com.google.code.gson:gson:2.13.2' }
+}
+project(':island-post') {
+    dependencies {
+        compileOnly project(':server-bukkit')
+        compileOnly project(':harbour-radio')
+    }
+}
+project(':tests') {
+    dependencies {
+        testImplementation project(':harbour-radio')
+        testImplementation project(':island-post')
+        testImplementation 'com.google.code.gson:gson:2.13.2'
+    }
+}
+def targets = ['client-fabric','server-bukkit','haven-rules','tide-watch','harbour-radio','island-post','harbour-chat','tide-brews'].collect { project(":$it").tasks.named('jar', Jar) }
+tasks.register('verifyDistribution') {
+    dependsOn targets, ':core:installer'
+    dependsOn subprojects.collect { it.tasks.named('test') }
+    doLast {
+        def sums = targets.collect { task ->
+            File file = task.get().archiveFile.get().asFile
+            boolean client = file.name.contains('Fabric')
+            new java.util.jar.JarFile(file).withCloseable { jar ->
+                def names = jar.entries().collect { it.name }
+                def required = ['arch/Packs.class','arch/Spec.class','arch/Relief.class','arch/Wire.class','THIRD_PARTY_NOTICES.md']
+                if (!file.name.startsWith('ARCHIPELAGO-')){
+                    required=['plugin.yml','config.yml','arch/addons/'+file.name.split('-')[0]+'.class']
+                } else if (client) {
+                    required += ['fabric.mod.json','arch/client/Atlas.class','arch/client/DockScreen.class','arch/client/Preview.class',
+                        'arch/client/Workshop.class','arch/client/ProjectBin.class','arch/client/IslandDeck.class','arch/client/Expedition.class','arch/client/Harvest.class','arch/client/HarbourConfirm.class','arch/client/ChartArt.class','arch/client/HarbourUI.class',
+                        'assets/archipelago/textures/gui/island.png','assets/archipelago/textures/gui/harbour.png']
+                    required += ['en_us','ru_ru','uk_ua'].collect { "assets/archipelago/lang/${it}.json".toString() }
+                } else {
+                    required += ['plugin.yml','config.yml','arch/server/Archipelago.class','arch/server/Landing.class','arch/server/Imports.class','arch/server/IslandNewsEvent.class','arch/CoastChart.class','arch/server/Rings.class','arch/server/Shelf.class','arch/server/Habitat.class','arch/server/DockMenu.class','org/sqlite/JDBC.class']
+                }
+                if (file.name.startsWith('ARCHIPELAGO-')) {
+                    def mapping=[:]
+                    task.get().project.file('build/private-mapping.txt').eachLine { line ->
+                        def pair=line.split(' ')
+                        mapping[pair[0]+'.class']=pair[1]+'.class'
+                    }
+                    assert mapping.size()>40
+                    required=required.collect { mapping.getOrDefault(it,it) }
+                    assert !names.contains('arch/Wire.class')
+                }
+                assert names.containsAll(required)
+                assert !names.contains('diabolical-islands-26.2.zip')
+                assert names.toSet().size() == names.size()
+                assert !names.any { it.startsWith('arch/probe/') || it.startsWith('org/junit/') ||
+                    it.contains('GameChecks') || it.startsWith('net/minecraft/') || it.startsWith('net/fabricmc/') ||
+                    it.startsWith('org/bukkit/') || it.startsWith(client ? 'arch/server/' : 'arch/client/') }
+            }
+            def hash = java.security.MessageDigest.getInstance('SHA-256').digest(file.bytes)
+            return hash.encodeHex().toString() + '  ' + file.name
+        }
+        def installer=file('bootstrap/Worldgen.jar')
+        sums += java.security.MessageDigest.getInstance('SHA-256').digest(installer.bytes).encodeHex().toString()+'  ../bootstrap/Worldgen.jar'
+        file('dist/SHA256SUMS.txt').text = sums.join('\n') + '\n'
+    }
+}
+
+tasks.register('release', Zip) {
+    dependsOn 'verifyDistribution',':core:installer'
+    destinationDirectory = layout.projectDirectory.dir('dist')
+    archiveFileName = 'ARCHIPELAGO-0.3.0-rc9-26.2.zip'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    includeEmptyDirs = false
+    from('.') {
+        exclude '**/*.java','**/*.env','**/*.db','**/*mapping.txt'
+        include 'README.md','CHANGELOG.md','MIGRATION.md','TEST_REPORT.md','THIRD_PARTY_NOTICES.md','RELEASE_NOTES.md','LICENSE','docs/update/rc11-*.png','docs/update/rc10-*.png','docs/update/rc5-dock.png','docs/update/rc5-commons.png','docs/update/rc5-captain.png','docs/update/rc3-tab.png','docs/update/rc4-title.png','docs/banner.png','docs/*.md','examples/**'
+        include 'dist/ARCHIPELAGO-*.jar','dist/HavenRules-26.2.jar','dist/TideWatch-26.2.jar','dist/HarbourRadio-26.2.jar','dist/IslandPost-26.2.jar','dist/HarbourChat-26.2.jar','dist/TideBrews-26.2.jar','dist/SHA256SUMS.txt','bootstrap/*','core/src/main/resources/worldgen.lock.json'
+        filesMatching('bootstrap/start.sh') { permissions { unix('rwxr-xr-x') } }
+
+    }
+}

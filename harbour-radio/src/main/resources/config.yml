@@ -1,0 +1,8 @@
+# Store the bot token OUTSIDE plugins and world backups. This file contains only a path.
+token-file: ""
+channel: ""
+guild: ""
+minecraft-to-discord: true
+discord-to-minecraft: true
+require-mention: true
+poll-seconds: 4

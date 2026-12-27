@@ -1,0 +1,8 @@
+name: HarbourChat
+version: 1.0.0
+main: arch.addons.HarbourChat
+api-version: '26.2'
+commands:
+  chat:
+    description: Локальный и общий чат
+    usage: /chat [local|global]

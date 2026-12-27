@@ -1,0 +1,15 @@
+name: TideBrews
+version: 1.1.0
+main: arch.addons.TideBrews
+api-version: '26.2'
+commands:
+  growth:
+    description: Текущий рост и настройка игрока
+    usage: /growth [ник small|normal|large [минуты]]
+    aliases: [рост]
+  brews:
+    description: Рецепты напитков
+    usage: /brews
+permissions:
+  tidebrews.admin:
+    default: op
