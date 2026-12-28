@@ -32,7 +32,13 @@ final class Shelf extends BlockPopulator {
     }
   }
 
-  record Field(Survey survey, Spec spec, UUID owner, UUID approval, ByteBuffer surface) {
+  record Field(
+      Survey survey,
+      Spec spec,
+      UUID owner,
+      UUID approval,
+      ByteBuffer surface,
+      Blueprints structures) {
     boolean covers(int x, int z) {
       return x + 15 >= survey.x() - APRON
           && z + 15 >= survey.z() - APRON
@@ -68,13 +74,15 @@ final class Shelf extends BlockPopulator {
   Field read(Path path) throws IOException {
     try (FileChannel c = FileChannel.open(path, StandardOpenOption.READ)) {
       var f = new DataInputStream(java.nio.channels.Channels.newInputStream(c));
-      if (f.readInt() != VERSION) throw new IOException("Coast version");
+      int format = f.readInt();
+      if (format != VERSION && format != VERSION + 1) throw new IOException("Coast version");
       var spec = Spec.read(f.readUTF());
       UUID owner = UUID.fromString(f.readUTF());
       String approval = f.readUTF();
       int len = f.readInt();
       if (len < 1 || len > 1000000) throw new IOException("Survey size");
       var map = Survey.decode(f.readNBytes(len));
+      Blueprints structures = format == VERSION ? new Blueprints() : Blueprints.read(f, map.span());
       long bytes = c.size() - c.position();
       int old = 2 * spec.size() * spec.size();
       if (map.span() != spec.size()
@@ -85,21 +93,32 @@ final class Shelf extends BlockPopulator {
       for (int k = old; k < bytes; k++)
         if ((data.get(k) & 255) >= biomes.length) throw new IOException("Coast biome ID");
       return new Field(
-          map, spec, owner, approval.isEmpty() ? null : UUID.fromString(approval), data);
+          map,
+          spec,
+          owner,
+          approval.isEmpty() ? null : UUID.fromString(approval),
+          data,
+          structures);
     }
   }
 
   Path store(Relief r, Survey map, UUID owner, UUID approval) throws IOException {
+    return store(r, map, owner, approval, new Blueprints());
+  }
+
+  Path store(Relief r, Survey map, UUID owner, UUID approval, Blueprints structures)
+      throws IOException {
     Path tmp = Files.createTempFile(root, "publish-", ".tmp");
     try (var stream = new FileOutputStream(tmp.toFile());
         var f = new DataOutputStream(new BufferedOutputStream(stream))) {
-      f.writeInt(VERSION);
+      f.writeInt(structures.count == 0 ? VERSION : VERSION + 1);
       f.writeUTF(r.spec.encode());
       f.writeUTF(owner.toString());
       f.writeUTF(approval == null ? "" : approval.toString());
       byte[] raw = map.encode();
       f.writeInt(raw.length);
       f.write(raw);
+      if (structures.count > 0) structures.write(f);
       f.write(r.surface());
       f.flush();
       stream.getFD().sync();
@@ -183,6 +202,7 @@ final class Shelf extends BlockPopulator {
             removed++;
           }
         }
+      if (field != null) field.structures.place(chunk, field.survey.x(), field.survey.z());
       return removed;
     }
     for (Field f : fields) {

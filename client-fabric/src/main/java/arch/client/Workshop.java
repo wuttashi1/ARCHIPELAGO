@@ -23,6 +23,7 @@ final class Workshop extends Screen {
   EditBox name;
   Spec spec;
   Relief relief;
+  Relief.Origin origin;
   byte[] data;
   String message = "";
   UUID request;
@@ -77,11 +78,12 @@ final class Workshop extends Screen {
     Library.worker.execute(
         () -> {
           try {
-            byte[] data = Harvest.read(p);
+            var saved = Harvest.saved(p);
+            byte[] data = saved.data();
             Relief r = new Relief(p, Relief.unpack(p.size(), data));
             mc.execute(
                 () -> {
-                  if (mc.gui.screen() == w) w.ready(r, data);
+                  if (mc.gui.screen() == w) w.ready(r, data, saved.origin());
                 });
           } catch (Exception e) {
             mc.execute(
@@ -98,7 +100,8 @@ final class Workshop extends Screen {
     rebuildWidgets();
   }
 
-  void ready(Relief result, byte[] encoded) {
+  void ready(Relief result, byte[] encoded, Relief.Origin origin) {
+    this.origin = origin;
     reading = false;
     data = encoded;
     relief = result;
@@ -197,10 +200,7 @@ final class Workshop extends Screen {
                 "feather",
                 false,
                 () -> {
-                  Link.send(
-                      "REQUEST_SUBMIT",
-                      Relief.identity(spec, data).encode(),
-                      "Tectonic " + n + " x " + n);
+                  Link.send("REQUEST_SUBMIT", project().encode(), "Tectonic " + n + " x " + n);
                   message = tr("PENDING");
                 });
         } else if (Library.back != null)
@@ -294,6 +294,12 @@ final class Workshop extends Screen {
     Library.reconnect();
   }
 
+  Spec project() {
+    return Link.structures && origin != null
+        ? origin.identity(spec, data)
+        : Relief.identity(spec, data);
+  }
+
   void confirm() {
     if (waiting || relief == null) return;
     mc.gui.setScreen(
@@ -307,12 +313,15 @@ final class Workshop extends Screen {
               finalizing = false;
               token = null;
               message = tr("loading");
-              request =
-                  Link.query(
-                      "RELIEF_BEGIN",
-                      Relief.identity(spec, data).encode(),
-                      "" + data.length,
-                      Packs.PROFILE.fingerprint());
+              var args =
+                  new ArrayList<>(
+                      java.util.List.of(
+                          project().encode(), "" + data.length, Packs.PROFILE.fingerprint()));
+              if (Link.structures && origin != null) {
+                args.add("" + origin.x());
+                args.add("" + origin.z());
+              }
+              request = Link.query("RELIEF_BEGIN", args.toArray(String[]::new));
               rebuildWidgets();
             },
             Component.literal(spec.name() + " · " + spec.size() + " × " + spec.size()),
@@ -329,7 +338,7 @@ final class Workshop extends Screen {
       return;
     }
     if (w.id().equals(request)) {
-      responseDeadline = System.nanoTime() + (w.op().equals("RELIEF_END") ? 180 : 35) * 1000000000L;
+      responseDeadline = System.nanoTime() + (w.op().equals("RELIEF_END") ? 960 : 35) * 1000000000L;
       if (w.op().equals("RELIEF_BEGIN")) token = w.get(0);
       if (w.op().equals("RELIEF_PART")) acknowledged = sent;
       if (w.op().equals("RELIEF_BEGIN") || w.op().equals("RELIEF_PART")) {

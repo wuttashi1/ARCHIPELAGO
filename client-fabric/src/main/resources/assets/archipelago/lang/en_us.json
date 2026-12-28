@@ -142,7 +142,7 @@
   "arch.workshop": "Design island",
   "arch.isleName": "Quiet Shore",
   "arch.landHere": "Transfer island",
-  "arch.landingWait": "Building the coastline…",
+  "arch.landingWait": "Building the coast and structures…",
   "arch.landingHint": "Terrain is generated on your computer",
   "arch.NO_OCEAN": "No open water found. Try again later.",
   "arch.TRANSFER_FAILED": "Server timed out. Check My islands before retrying.",

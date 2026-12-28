@@ -17,6 +17,7 @@ if (scenarios.contains('nettest')) {
     if (project.hasProperty('landing')) loom.runs.client.vmArg '-Darch.landing=true'
     if (project.hasProperty('galleryOnly')) loom.runs.client.vmArg '-Darch.galleryOnly=true'
     if (project.hasProperty('menuTest')) loom.runs.client.vmArg '-Darch.menuTest=true'
+    if (project.hasProperty('structureTest')) loom.runs.client.vmArg '-Darch.structureTest=true'
     if (project.hasProperty('ringTest')) loom.runs.client.vmArg '-Darch.ringTest=true'
     if (project.hasProperty('batchTest')) loom.runs.client.vmArg '-Darch.batchTest=true'
     if (project.hasProperty('panels')) loom.runs.client.vmArg '-Darch.panels=true'

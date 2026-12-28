@@ -155,7 +155,8 @@ final class Harvest {
                   () -> {
                     if (active != this) return;
                     active = null;
-                    if (mc.gui.screen() instanceof Workshop w) w.ready(output, data);
+                    if (mc.gui.screen() instanceof Workshop w)
+                      w.ready(output, data, new Relief.Origin(x, z));
                   });
             } catch (Exception e) {
               error(e);
@@ -178,13 +179,18 @@ final class Harvest {
         });
   }
 
+  record Saved(Relief.Origin origin, byte[] data) {}
+
   static byte[] read(Spec s) throws IOException {
+    return saved(s).data();
+  }
+
+  static Saved saved(Spec s) throws IOException {
     try (var f = new DataInputStream(Files.newInputStream(file(s)))) {
       if (!f.readUTF().equals(Packs.PROFILE.fingerprint()) || !f.readUTF().equals(s.encode()))
         throw new IOException("Worldgen profile");
-      f.readInt();
-      f.readInt();
-      return f.readNBytes(bound(s.size()) + 1);
+      return new Saved(
+          new Relief.Origin(f.readInt(), f.readInt()), f.readNBytes(bound(s.size()) + 1));
     }
   }
 

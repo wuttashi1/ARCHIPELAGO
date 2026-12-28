@@ -1,7 +1,7 @@
 subprojects {
     apply plugin: 'java'
     group='arch'
-    version='0.3.0-rc9'
+    version='0.3.0-rc10'
     repositories { mavenCentral() }
     java.toolchain.languageVersion=JavaLanguageVersion.of(25)
     tasks.withType(JavaCompile).configureEach { options.encoding='UTF-8' }
@@ -99,7 +99,7 @@ tasks.register('verifyDistribution') {
                         'assets/archipelago/textures/gui/island.png','assets/archipelago/textures/gui/harbour.png']
                     required += ['en_us','ru_ru','uk_ua'].collect { "assets/archipelago/lang/${it}.json".toString() }
                 } else {
-                    required += ['plugin.yml','config.yml','arch/server/Archipelago.class','arch/server/Landing.class','arch/server/Imports.class','arch/server/IslandNewsEvent.class','arch/CoastChart.class','arch/server/Rings.class','arch/server/Shelf.class','arch/server/Habitat.class','arch/server/DockMenu.class','org/sqlite/JDBC.class']
+                    required += ['plugin.yml','config.yml','arch/server/Archipelago.class','arch/server/Landing.class','arch/server/Imports.class','arch/server/IslandNewsEvent.class','arch/CoastChart.class','arch/server/Rings.class','arch/server/Shelf.class','arch/server/Habitat.class','arch/server/StructureSurvey.class','arch/server/Blueprints.class','arch/server/DockMenu.class','org/sqlite/JDBC.class']
                 }
                 if (file.name.startsWith('ARCHIPELAGO-')) {
                     def mapping=[:]
@@ -130,7 +130,7 @@ tasks.register('verifyDistribution') {
 tasks.register('release', Zip) {
     dependsOn 'verifyDistribution',':core:installer'
     destinationDirectory = layout.projectDirectory.dir('dist')
-    archiveFileName = 'ARCHIPELAGO-0.3.0-rc9-26.2.zip'
+    archiveFileName = 'ARCHIPELAGO-0.3.0-rc10-26.2.zip'
     preserveFileTimestamps = false
     reproducibleFileOrder = true
     includeEmptyDirs = false

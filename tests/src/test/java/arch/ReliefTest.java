@@ -71,6 +71,35 @@ class ReliefTest {
   }
 
   @Test
+  void originBindsSeedAndCoordinates() {
+    var s = Spec.basic(42, 500, "Field");
+    byte[] data = {1, 2, 3};
+    var a = new Relief.Origin(1238, -458);
+    var approved = a.identity(s, data);
+    assertEquals(approved, a.identity(approved, data));
+    assertNotEquals(approved.id(), new Relief.Origin(1238, -457).identity(s, data).id());
+    assertNotEquals(approved.id(), a.identity(Spec.basic(43, 500, "Field"), data).id());
+    assertNotEquals(approved.id(), a.identity(Spec.basic(42, 300, "Field"), data).id());
+    assertNotEquals(approved.id(), a.identity(s, new byte[] {1, 2, 4}).id());
+    assertThrows(IllegalArgumentException.class, () -> new Relief.Origin(Integer.MIN_VALUE, 0));
+    assertThrows(IllegalArgumentException.class, () -> new Relief.Origin(0, 30_000_000));
+  }
+
+  @Test
+  void houseCannotObstructLanding() throws Exception {
+    int n = 150;
+    byte[] data = new byte[Relief.bytes(n)];
+    for (int i = 0; i < n * n; i++) data[i * 2] = 38;
+    var s = Spec.basic(42, n, "Village");
+    BitSet houses = new BitSet();
+    for (int z = 65; z <= 85; z++) houses.set(z * n + 65, z * n + 86);
+    var field = new Relief(s, data, houses);
+    assertFalse(houses.get(field.sz * n + field.sx));
+    houses.set(0, n * n);
+    assertThrows(java.io.IOException.class, () -> new Relief(s, data, houses));
+  }
+
+  @Test
   void badData() throws Exception {
     assertThrows(IllegalArgumentException.class, () -> Relief.bound(151));
     byte[] data = new byte[2 * 150 * 150];

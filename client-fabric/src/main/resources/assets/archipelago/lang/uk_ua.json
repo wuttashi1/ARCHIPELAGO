@@ -142,7 +142,7 @@
   "arch.workshop": "Створити острів",
   "arch.isleName": "Тихий берег",
   "arch.landHere": "Перенести острів",
-  "arch.landingWait": "Шукаємо океан та формуємо берег…",
+  "arch.landingWait": "Сервер створює берег і споруди…",
   "arch.landingHint": "Рельєф створюється на вашому комп’ютері",
   "arch.NO_OCEAN": "Вільну ділянку не знайдено.",
   "arch.TRANSFER_FAILED": "Помилка перенесення.",

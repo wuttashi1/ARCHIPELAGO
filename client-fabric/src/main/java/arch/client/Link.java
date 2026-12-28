@@ -33,7 +33,7 @@ final class Link {
   }
 
   static String server = "", status = "", notice = "", job = "", token = "", hash = "";
-  static boolean dockSupported, natural, admin, starter, prepare, landing;
+  static boolean structures, dockSupported, natural, admin, starter, prepare, landing;
   static String sizes = "";
   static List<String> trip = List.of();
 
@@ -128,7 +128,7 @@ final class Link {
           incoming = 0;
           out.clear();
           server = status = notice = job = token = hash = "";
-          dockSupported = natural = starter = admin = prepare = landing = false;
+          structures = dockSupported = natural = starter = admin = prepare = landing = false;
           trip = List.of();
           Charts.clear();
           rows = details = notes = editions = List.of();
@@ -186,6 +186,7 @@ final class Link {
                 admin = w.get(3).contains("ADMIN");
                 starter = w.get(3).contains("STARTER");
                 prepare = w.get(3).contains("PREPARE");
+                structures = w.get(3).contains("STRUCTURES3");
                 landing =
                     w.get(3).contains("RELIEF2")
                         && w.fields().size() > 6

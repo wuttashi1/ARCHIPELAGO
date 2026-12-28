@@ -224,6 +224,7 @@ public final class Archipelago extends JavaPlugin implements PluginMessageListen
   }
 
   public void onDisable() {
+    if (imports != null && imports.surveyor != null) imports.surveyor.close();
     workers.shutdownNow();
     if (db != null)
       try {
@@ -551,7 +552,9 @@ public final class Archipelago extends JavaPlugin implements PluginMessageListen
             "2",
             "CLAIM MAP PASSPORT SURVEY JOURNEY ATLAS4 DOCK7"
                 + (natural() ? " NATURAL" : "")
-                + (getConfig().getBoolean("transfer.enabled", true) ? " RELIEF2" : "")
+                + (getConfig().getBoolean("transfer.enabled", true)
+                    ? (imports.oceanMode ? " RELIEF2 STRUCTURES3" : " RELIEF2")
+                    : "")
                 + ((p.hasPermission("archipelago.admin.requests")
                         || p.hasPermission("archipelago.admin.panel"))
                     ? " ADMIN"

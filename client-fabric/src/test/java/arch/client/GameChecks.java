@@ -531,7 +531,48 @@ public class GameChecks implements ClientModInitializer {
                   step();
                 }
                 case 1 -> {
-                  if (Link.online() && mc.player != null && mc.gui.screen() == null) {
+                  if (Boolean.getBoolean("arch.structureTest") && time % 60 == 0)
+                    System.out.println("CONNECT STATE " + mc.gui.screen() + " " + Link.online());
+                  if (Link.online()
+                      && mc.player != null
+                      && (mc.gui.screen() == null
+                          || Boolean.getBoolean("arch.structureTest") && time > 100)) {
+                    if (Boolean.getBoolean("arch.structureTest")
+                        && Integer.getInteger("arch.packtest", 0) == 1) {
+                      if (tabTicks++ < 85) return;
+                      var project =
+                          Library.cards.stream()
+                              .map(Library.Card::s)
+                              .filter(
+                                  s ->
+                                      s.size() == 300
+                                          && s.seed() == 42L
+                                          && java.nio.file.Files.isRegularFile(Harvest.file(s)))
+                              .findFirst()
+                              .orElseThrow();
+                      Workshop.openProject(new Panel(null), project);
+                      stage = 13;
+                      time = 0;
+                      return;
+                    }
+                    if (Boolean.getBoolean("arch.structureTest")
+                        && Integer.getInteger("arch.packtest", 0) == 0) {
+                      if (!Link.structures) throw new AssertionError("Structures disabled");
+                      try {
+                        var s = Spec.basic(42L, 500, "Plains village");
+                        byte[] raw = new byte[Relief.bytes(500)];
+                        for (int i = 0; i < 500 * 500; i++) raw[2 * i] = 37;
+                        var page = new Workshop(new Panel(null), s);
+                        mc.gui.setScreen(page);
+                        page.ready(
+                            new Relief(s, raw), Relief.pack(raw), new Relief.Origin(1238, -458));
+                        stage = 13;
+                        time = 0;
+                        return;
+                      } catch (java.io.IOException e) {
+                        throw new AssertionError(e);
+                      }
+                    }
                     if (Boolean.getBoolean("arch.menuTest")) {
                       if (tabTicks++ < 205) return;
                       mc.getConnection().sendCommand("island menu");
@@ -617,7 +658,10 @@ public class GameChecks implements ClientModInitializer {
                   shot(mc, "sizes");
                   ((Workshop) mc.gui.screen())
                       .openWorld(
-                          Spec.basic(1337L, Integer.getInteger("arch.packtest"), "Северный ветер"));
+                          Spec.basic(
+                              Boolean.getBoolean("arch.structureTest") ? 42L : 1337L,
+                              Integer.getInteger("arch.packtest"),
+                              "Северный ветер"));
                   stage = 33;
                   time = 0;
                 }
@@ -634,6 +678,11 @@ public class GameChecks implements ClientModInitializer {
                   }
                 }
                 case 30 -> {
+                  if (Boolean.getBoolean("arch.structureTest")
+                      && Harvest.active != null
+                      && Harvest.active.x != 952 - Harvest.active.n / 2) {
+                    Harvest.active = new Harvest(Harvest.active.spec, 952, -328);
+                  }
                   if (time % 100 == 0)
                     System.out.println(
                         "PACKSTATE "
@@ -659,6 +708,12 @@ public class GameChecks implements ClientModInitializer {
                   }
                 }
                 case 13 -> {
+                  if (Boolean.getBoolean("arch.structureTest") && time % 60 == 0)
+                    System.out.println(
+                        "PROJECT STATE "
+                            + mc.gui.screen()
+                            + " "
+                            + (mc.gui.screen() instanceof Workshop w ? w.message : ""));
                   if (mc.gui.screen() instanceof Workshop shop && shop.relief != null) {
                     shot(mc, "draft");
                     shop.confirm();

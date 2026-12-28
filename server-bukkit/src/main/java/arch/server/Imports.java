@@ -22,7 +22,17 @@ final class Imports implements Listener {
   Spec spec;
   Ledger.Request approval;
   int offset, until, deadline;
-  byte[] bytes;
+  byte[] bytes, raw;
+  Relief.Origin origin;
+  StructureSurvey surveyor;
+  Blueprints structures;
+
+  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+  public void isolate(org.bukkit.event.player.PlayerTeleportEvent event) {
+    if (surveyor != null && event.getTo() != null && event.getTo().getWorld() == surveyor.source)
+      event.setCancelled(true);
+  }
+
   boolean sealing, working;
   Shelf.Field active;
   CompletableFuture<?> chunk;
@@ -164,7 +174,7 @@ final class Imports implements Listener {
     var u = p.getUniqueId();
     if (w.op().equals("RELIEF_BEGIN")) {
       require(
-          w.fields().size() == 3
+          (w.fields().size() == 3 || (oceanMode && w.fields().size() == 5))
               && w.get(2).equals(Packs.PROFILE.fingerprint())
               && a.getConfig().getBoolean("transfer.enabled", true)
               && a.ocean.all.size() < 4096);
@@ -176,11 +186,16 @@ final class Imports implements Listener {
       Spec input = Spec.read(w.get(0));
       int len = Integer.parseInt(w.get(1));
       require(len > 0 && len <= Relief.bound(input.size()));
+      var from =
+          w.fields().size() == 5
+              ? new Relief.Origin(Integer.parseInt(w.get(3)), Integer.parseInt(w.get(4)))
+              : null;
       approval = check(p, input);
       long now = System.currentTimeMillis();
       cooldown.values().removeIf(t -> t <= now);
       if (cooldown.containsKey(u)) throw new IllegalStateException("BUSY");
-      cooldown.put(u, now + 15000);
+      cooldown.put(u, now + (from == null ? 15000 : 90000));
+      origin = from;
       owner = u;
       token = UUID.randomUUID();
       spec = input;
@@ -212,12 +227,23 @@ final class Imports implements Listener {
     approval = check(p, spec);
     var project = spec;
     var packed = bytes;
+    var from = origin;
     a.workers.execute(
         () -> {
           try {
-            require(Relief.identity(project, packed).equals(project));
-            Relief relief = new Relief(project, Relief.unpack(project.size(), packed));
-            a.main(() -> find(relief));
+            require(
+                (from == null ? Relief.identity(project, packed) : from.identity(project, packed))
+                    .equals(project));
+            byte[] decoded = Relief.unpack(project.size(), packed);
+            Relief relief = new Relief(project, decoded);
+            a.main(
+                () -> {
+                  if (from == null) find(relief);
+                  else {
+                    raw = decoded;
+                    surveyor = new StructureSurvey(this, relief, from);
+                  }
+                });
           } catch (Exception e) {
             a.main(() -> failed(e));
           }
@@ -234,7 +260,11 @@ final class Imports implements Listener {
     if (spawn != null) spawn.removePluginChunkTicket(a);
     owner = token = null;
     spec = null;
-    bytes = null;
+    bytes = raw = null;
+    origin = null;
+    if (surveyor != null) surveyor.close();
+    surveyor = null;
+    structures = null;
     active = null;
     approval = null;
     working = sealing = false;
@@ -297,7 +327,13 @@ final class Imports implements Listener {
                       new Rings.Space(root, loaded));
               var box = site.field();
               var map = relief.map(id, seed, Packs.PROFILE.fingerprint(), box.x(), box.z(), 63);
-              var candidate = shelf.store(relief, map, player, request);
+              var candidate =
+                  shelf.store(
+                      relief,
+                      map,
+                      player,
+                      request,
+                      structures == null ? new Blueprints() : structures);
               if (!new Rings.Space(root, Set.of()).empty(box)) {
                 Files.deleteIfExists(candidate);
                 throw new IllegalStateException("NO_OCEAN");
@@ -449,6 +485,34 @@ final class Imports implements Listener {
         }
         return;
       }
+      if (surveyor != null) {
+        var job = surveyor;
+        if (!job.tick()) return;
+        job.close();
+        surveyor = null;
+        structures = job.plan;
+        a.getLogger()
+            .info(
+                "Structures prepared "
+                    + job.generated
+                    + " · fragments="
+                    + structures.count
+                    + " · bytes="
+                    + structures.bytes);
+        a.workers.execute(
+            () -> {
+              try {
+                var finalRelief =
+                    job.reserved.isEmpty()
+                        ? job.relief
+                        : new Relief(job.relief.spec, raw, job.reserved);
+                a.main(() -> find(finalRelief));
+              } catch (Exception e) {
+                a.main(() -> failed(e));
+              }
+            });
+        return;
+      }
       if (sealing) {
         if (a.claims.active == null) reset();
         return;
@@ -476,8 +540,8 @@ final class Imports implements Listener {
       job.random = true;
       a.claims.active = job;
       sealing = true;
-    } catch (Exception e) {
-      failed(e);
+    } catch (Exception | LinkageError e) {
+      failed(e instanceof Exception ex ? ex : new IOException(e));
     }
   }
 }

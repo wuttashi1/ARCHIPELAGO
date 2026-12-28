@@ -1,5 +1,5 @@
 name: Archipelago
-version: 0.3.0-rc9
+version: 0.3.0-rc10
 main: arch.server.Archipelago
 api-version: '26.2'
 load: STARTUP

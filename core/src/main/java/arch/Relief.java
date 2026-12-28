@@ -132,6 +132,10 @@ public final class Relief {
 
   // Only taper the coast. Interior heights, erosion and drainage come from local chunks.
   public Relief(Spec s, byte[] source) throws IOException {
+    this(s, source, null);
+  }
+
+  public Relief(Spec s, byte[] source, BitSet reserved) throws IOException {
     spec = s;
     n = s.size();
     if (source.length != 2 * n * n && source.length != bytes(n)) throw new IOException("Size");
@@ -185,6 +189,7 @@ public final class Relief {
       counts[zone(i)]++;
       if (y <= 1 && kind(i) != STONE) cover[i] = (byte) ((zone(i) << 4) | SAND);
       if (y > 0
+          && (reserved == null || !reserved.get(i))
           && max(
                   max(abs(height(i - 1) - y), abs(height(i + 1) - y)),
                   max(abs(height(i - n) - y), abs(height(i + n) - y)))
@@ -310,6 +315,21 @@ public final class Relief {
             UUID.nameUUIDFromBytes(
                 ("surface2/" + Spec.hash(compressed))
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+  }
+
+  /** Absolute source coordinates are part of the approval, never destination coordinates. */
+  public record Origin(int x, int z) {
+    public Origin {
+      if (Math.abs((long) x) > 29_990_000 || Math.abs((long) z) > 29_990_000)
+        throw new IllegalArgumentException("Origin");
+    }
+
+    public Spec identity(Spec s, byte[] compressed) {
+      String key =
+          "surface3/" + s.seed() + "/" + s.size() + "/" + x + "/" + z + "/" + Spec.hash(compressed);
+      return Spec.basic(s.seed(), s.size(), s.name())
+          .withId(UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
   }
 
   public static byte[] pack(byte[] raw) throws IOException {
