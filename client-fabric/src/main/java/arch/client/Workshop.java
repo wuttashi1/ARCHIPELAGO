@@ -25,6 +25,26 @@ final class Workshop extends Screen {
   Relief relief;
   Relief.Origin origin;
   byte[] data;
+  int surfaceLength, buildingCount, omitted;
+  int queue, generated;
+  String pace = "ACTIVE";
+  boolean generating;
+  String digest, profile;
+
+  static String profile() {
+    var loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+    var dnt = loader.getModContainer("mr_dungeons_andtaverns");
+    var city = loader.getModContainer("mr_dungeons_andtavernsancientcityoverhaul");
+    if (dnt.isEmpty() && city.isEmpty()) return "base";
+    if (dnt.isPresent()
+        && city.isPresent()
+        && dnt.get().getMetadata().getVersion().getFriendlyString().equals("5.3.2")
+        && city.get().getMetadata().getVersion().getFriendlyString().equals("3.4")) return "dnt";
+    return "unknown";
+  }
+
+  Spec identity;
+  boolean extracting;
   String message = "";
   UUID request;
   String token;
@@ -74,21 +94,53 @@ final class Workshop extends Screen {
       return;
     }
     w.reading = true;
+    w.generating = Link.online() && Link.regenerate;
+    w.profile = profile();
+    boolean direct = Link.online() && Link.direct;
+    w.extracting = direct;
+    var world = mc.getLevelSource().getBaseDir().resolve(Preview.folder(p));
     mc.gui.setScreen(w);
     Library.worker.execute(
         () -> {
           try {
             var saved = Harvest.saved(p);
             byte[] data = saved.data();
-            Relief r = new Relief(p, Relief.unpack(p.size(), data));
+            byte[] raw = Relief.unpack(p.size(), data);
+            Relief r = new Relief(p, raw);
+            if (w.generating) {
+              w.digest = Spec.hash(raw);
+              if (!w.profile.equals("unknown"))
+                w.identity = saved.origin().generation(p, w.profile, w.digest);
+            }
+            byte[] payload = data;
+            if (direct) {
+              var archive = new SaveReader(r, saved.origin()).read(world);
+              byte[] extra = archive.encode(p.size());
+              Cargo.decode(extra, p.size());
+              w.surfaceLength = data.length;
+              w.buildingCount = archive.buildings.size();
+              w.omitted = archive.omitted;
+              payload = Arrays.copyOf(data, data.length + extra.length);
+              System.arraycopy(extra, 0, payload, data.length, extra.length);
+              w.identity = saved.origin().identity(p, payload);
+              System.out.println(
+                  "ARCH SAVE4 structures="
+                      + w.buildingCount
+                      + " omitted="
+                      + w.omitted
+                      + " bytes="
+                      + extra.length);
+            }
+            byte[] ready = payload;
             mc.execute(
                 () -> {
-                  if (mc.gui.screen() == w) w.ready(r, data, saved.origin());
+                  if (mc.gui.screen() == w) w.ready(r, ready, saved.origin());
                 });
           } catch (Exception e) {
+            e.printStackTrace();
             mc.execute(
                 () -> {
-                  if (mc.gui.screen() == w) w.error(tr("invalid"));
+                  if (mc.gui.screen() == w) w.error(tr(direct ? "saveFailure" : "invalid"));
                 });
           }
         });
@@ -295,6 +347,7 @@ final class Workshop extends Screen {
   }
 
   Spec project() {
+    if (identity != null) return identity;
     return Link.structures && origin != null
         ? origin.identity(spec, data)
         : Relief.identity(spec, data);
@@ -302,6 +355,10 @@ final class Workshop extends Screen {
 
   void confirm() {
     if (waiting || relief == null) return;
+    if (generating && profile.equals("unknown")) {
+      error(tr("GENERATOR_PROFILE"));
+      return;
+    }
     mc.gui.setScreen(
         new HarbourConfirm(
             ok -> {
@@ -312,26 +369,80 @@ final class Workshop extends Screen {
               sent = acknowledged = 0;
               finalizing = false;
               token = null;
+              if (generating) {
+                if (!Link.regenerate || origin == null || identity == null) {
+                  error(tr("INCOMPATIBLE"));
+                  return;
+                }
+                finalizing = true;
+                queue = generated = 0;
+                message = tr("regenWait");
+                request =
+                    Link.query(
+                        "REGENERATE",
+                        identity.encode(),
+                        "" + origin.x(),
+                        "" + origin.z(),
+                        Packs.PROFILE.fingerprint(),
+                        profile,
+                        digest);
+                rebuildWidgets();
+                return;
+              }
               message = tr("loading");
               var args =
                   new ArrayList<>(
                       java.util.List.of(
                           project().encode(), "" + data.length, Packs.PROFILE.fingerprint()));
               if (Link.structures && origin != null) {
+                if (surfaceLength != 0 && !Link.direct) {
+                  error(tr("INCOMPATIBLE"));
+                  return;
+                }
                 args.add("" + origin.x());
                 args.add("" + origin.z());
+                if (surfaceLength != 0) {
+                  args.add("SAVE4");
+                  args.add("" + surfaceLength);
+                }
               }
               request = Link.query("RELIEF_BEGIN", args.toArray(String[]::new));
               rebuildWidgets();
             },
             Component.literal(spec.name() + " · " + spec.size() + " × " + spec.size()),
-            Component.literal(tr("transferHint")),
+            Component.literal(
+                generating
+                    ? tr("regenHint")
+                    : surfaceLength == 0
+                        ? tr("transferHint")
+                        : tr("directHint")
+                            + " "
+                            + buildingCount
+                            + ". "
+                            + tr("outsideHint")
+                            + " "
+                            + omitted
+                            + "."),
             tr("landHere")));
   }
 
   void receive(Wire w) {
     if (!waiting && w.op().equals("ISLAND_SIZES")) rebuildWidgets();
     if (!waiting) return;
+    if (generating && w.op().equals("GENERATION") && w.get(0).equals(identity.id().toString())) {
+      queue = Integer.parseInt(w.get(1));
+      generated = Integer.parseInt(w.get(2));
+      pace = w.fields().size() > 3 ? w.get(3) : "ACTIVE";
+      if (pace.equals("DIFFERENT") && mc.player != null)
+        mc.player.sendSystemMessage(Component.literal(tr("regenDiff")));
+      responseDeadline = System.nanoTime() + 120000000000L;
+      return;
+    }
+    if (generating && w.op().equals("REGENERATE") && w.id().equals(request)) {
+      queue = Integer.parseInt(w.get(0));
+      responseDeadline = System.nanoTime() + 120000000000L;
+      return;
+    }
     if (w.op().equals("ERROR")) {
       String reason = tr(w.get(0));
       error(reason.startsWith("arch.") ? tr("TRANSFER_FAILED") : reason);
@@ -351,7 +462,7 @@ final class Workshop extends Screen {
                   "" + sent,
                   Base64.getEncoder().encodeToString(Arrays.copyOfRange(data, sent, to)));
           sent = to;
-          message = tr("publish") + " · " + sent * 100 / data.length + " %";
+          message = tr("publish") + " · " + sent * 100L / data.length + " %";
         } else {
           finalizing = true;
           rebuildWidgets();
@@ -386,10 +497,22 @@ final class Workshop extends Screen {
             preparing
                 ? "downloadTip"
                 : reading
-                    ? "readingTip"
+                    ? (extracting ? "archiveTip" : "readingTip")
                     : job != null ? "worldTip" : finalizing ? "serverTip" : "uploadTip");
     int done = job != null ? job.done : acknowledged,
         total = job != null ? job.total : waiting && token != null && !finalizing ? data.length : 0;
+    if (generating && waiting) {
+      title = tr("regenTitle");
+      status =
+          pace.equals("PAUSED")
+              ? tr("regenPaused")
+              : queue > 0
+                  ? tr("regenQueue") + " " + queue
+                  : tr(pace.equals("SLOW") ? "regenSlow" : "regenWait");
+      tip = tr("regenTip");
+      done = generated;
+      total = queue > 0 && !pace.equals("PAUSED") ? 0 : 100;
+    }
     int pct = total == 0 ? 0 : (int) (100L * done / total);
     HarbourUI.panel(g, l - 2, t - 2, w + 4, 139, 0xff427881, 0xff081d2c);
     HarbourUI.mast(g, l, t, w, 42, title);

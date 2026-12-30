@@ -225,6 +225,7 @@ public final class Archipelago extends JavaPlugin implements PluginMessageListen
 
   public void onDisable() {
     if (imports != null && imports.surveyor != null) imports.surveyor.close();
+    if (imports != null) imports.generator.close();
     workers.shutdownNow();
     if (db != null)
       try {
@@ -553,7 +554,9 @@ public final class Archipelago extends JavaPlugin implements PluginMessageListen
             "CLAIM MAP PASSPORT SURVEY JOURNEY ATLAS4 DOCK7"
                 + (natural() ? " NATURAL" : "")
                 + (getConfig().getBoolean("transfer.enabled", true)
-                    ? (imports.oceanMode ? " RELIEF2 STRUCTURES3" : " RELIEF2")
+                    ? (imports.generator.enabled
+                        ? " RELIEF2 REGEN5"
+                        : imports.oceanMode ? " RELIEF2 STRUCTURES3 SAVE4" : " RELIEF2")
                     : "")
                 + ((p.hasPermission("archipelago.admin.requests")
                         || p.hasPermission("archipelago.admin.panel"))
@@ -582,7 +585,7 @@ public final class Archipelago extends JavaPlugin implements PluginMessageListen
       case "SURVEYS", "CHART", "JOURNEY", "STARTER" -> {
         return journey.handle(p, w);
       }
-      case "RELIEF_BEGIN", "RELIEF_PART", "RELIEF_END", "RELIEF_ABORT" -> {
+      case "REGENERATE", "RELIEF_BEGIN", "RELIEF_PART", "RELIEF_END", "RELIEF_ABORT" -> {
         return imports.receive(p, w);
       }
       case "LANDING" -> throw new IllegalStateException("INCOMPATIBLE");

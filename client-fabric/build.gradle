@@ -6,7 +6,7 @@ dependencies {
     implementation 'net.fabricmc.fabric-api:fabric-api:0.161.2+26.2'
 }
 
-loom { runs { client { runDir(project.hasProperty('shelfTest')?'run-shelf':'run-update') } } }
+loom { runs { client { runDir(project.hasProperty('saveTest')?'run-save4':project.hasProperty('shelfTest')?'run-shelf':'run-update') } } }
 def scenarios = ['nettest','studio','smoke'].findAll { project.findProperty(it)=='true' }
 scenarios.each { scenario -> loom.runs.client.vmArg "-Darch.$scenario=true" }
 
@@ -54,3 +54,14 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
 }
 test { useJUnitPlatform() }
+
+tasks.named('jar') { exclude 'arch/client/FabricWorker*','arch/client/worker/**' }
+tasks.register('generator', Jar) {
+    archiveFileName='ArchipelagoGenerator-26.2.jar'
+    destinationDirectory=rootProject.layout.projectDirectory.dir('dist')
+    from(sourceSets.main.output) {
+        include 'arch/client/worker/**','arch/client/FabricWorker*','arch/client/SurveySample*','arch/client/SaveReader*'
+    }
+    from project(':core').sourceSets.main.output
+    from 'src/worker'
+}

@@ -1,4 +1,9 @@
 {
+  "arch.archiveTip": "Bauwerke werden aus dem Spielstand gelesen. Große Inseln brauchen etwas länger.",
+  "arch.saveFailure": "Spielstand fehlt oder ist unvollständig. Öffne die Welt und vermesse sie erneut.",
+  "arch.directHint": "Insel mit Bauwerken übertragen? Enthaltene Bauwerke –",
+  "arch.outsideHint": "Außerhalb oder am Kartenrand abgeschnitten –",
+  "arch.ARCHIVE_PACK": "Auf dem Server fehlt das passende Datenpaket. Bitte kontaktiere die Administration.",
   "arch.back": "Back",
   "arch.new": "Lokale Welt",
   "arch.projects": "My projects",
@@ -261,5 +266,15 @@
   "arch.settingsMenu": "Inselverwaltung",
   "arch.dockApply": "Übernehmen",
   "arch.dockRetry": "Menü erneut öffnen",
-  "arch.dockWait": "Anfrage gesendet…"
+  "arch.dockWait": "Anfrage gesendet…",
+  "arch.regenTitle": "Insel wird erstellt",
+  "arch.regenQueue": "Warteschlangenplatz",
+  "arch.regenWait": "Generierung mit Fabric",
+  "arch.regenHint": "Der Server erstellt das Gebiet aus Seed und Koordinaten. Lokale Änderungen bleiben in deiner Welt.",
+  "arch.regenTip": "Bleib verbunden. Große Inseln brauchen Zeit. Die Anfrage nicht wiederholen.",
+  "arch.regenDiff": "Vorschau weicht ab. Die Serverwelt wurde verwendet.",
+  "arch.GENERATOR_MISSING": "Der Fabric-Generator muss installiert werden.",
+  "arch.GENERATOR_PROFILE": "Die Weltgenerierungsmods stimmen nicht überein.",
+  "arch.regenPaused": "Pause · Server ausgelastet",
+  "arch.regenSlow": "Langsamere Generierung"
 }

@@ -109,9 +109,14 @@ final class Blueprints {
           if ((x >> 4) != c.getX() || (z >> 4) != c.getZ())
             throw new IOException("Part crossed chunk");
           var b = c.getBlock(x & 15, y, z & 15);
-          if (!b.getBlockData().equals(state.getBlockData()))
+          if (!b.getBlockData().equals(state.getBlockData())) {
+            // CraftChunk's entity list omits pending worldgen tiles. Resolve them
+            // against the old block type before replacing the block in a FULL chunk.
+            if (!b.getType().isAir()) b.getState();
             b.setBlockData(state.getBlockData(), false);
-          if (state instanceof TileState) state.copy(b.getLocation()).update(true, false);
+          }
+          if (state instanceof TileState && !state.copy(b.getLocation()).update(true, false))
+            throw new IOException("Cannot place block entity at " + x + "," + y + "," + z);
         }
       }
       for (var p : list)
@@ -119,7 +124,25 @@ final class Blueprints {
           var location = new Location(c.getWorld(), ox + m.x, m.y, oz + m.z);
           if ((location.getBlockX() >> 4) != c.getX() || (location.getBlockZ() >> 4) != c.getZ())
             throw new IOException("Resident position");
-          Bukkit.getEntityFactory().createEntitySnapshot(m.snapshot).createEntity(location);
+          String snapshot = m.snapshot;
+          if (snapshot.startsWith("@{")) {
+            snapshot =
+                snapshot.substring(1, snapshot.length() - 1)
+                    + ",Pos:["
+                    + location.getX()
+                    + "d,"
+                    + location.getY()
+                    + "d,"
+                    + location.getZ()
+                    + "d],block_pos:[I;"
+                    + location.getBlockX()
+                    + ","
+                    + location.getBlockY()
+                    + ","
+                    + location.getBlockZ()
+                    + "]}";
+          }
+          Bukkit.getEntityFactory().createEntitySnapshot(snapshot).createEntity(location);
         }
     } catch (IOException e) {
       throw new UncheckedIOException(e);

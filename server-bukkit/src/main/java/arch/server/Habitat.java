@@ -218,6 +218,10 @@ final class Habitat implements Listener {
     for (int x = ox; x < ox + 16; x += 4)
       for (int z = oz; z < oz + 16; z += 4) {
         var f = shelf.field(x, z);
+        if (f != null && f.volume() != null) {
+          land = true;
+          continue;
+        }
         var biome = shelf.surface(f, x, z);
         boolean water = biome == Biome.OCEAN;
         if (!water) land = true;

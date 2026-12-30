@@ -16,12 +16,14 @@ import org.bukkit.event.world.WorldInitEvent;
 final class Imports implements Listener {
   final Archipelago a;
   final Shelf shelf;
+  final Regenerator generator;
   final ArrayDeque<Shelf.Field> recover = new ArrayDeque<>();
   final Map<UUID, Long> cooldown = new HashMap<>();
   UUID owner, token;
   Spec spec;
   Ledger.Request approval;
-  int offset, until, deadline;
+  int offset, until, deadline, surfaceLength;
+  LandingPlan direct;
   byte[] bytes, raw;
   Relief.Origin origin;
   StructureSurvey surveyor;
@@ -35,6 +37,7 @@ final class Imports implements Listener {
 
   boolean sealing, working;
   Shelf.Field active;
+  Runnable publication;
   CompletableFuture<?> chunk;
   Chunk spawn;
 
@@ -43,6 +46,7 @@ final class Imports implements Listener {
     shelf = new Shelf(a.getDataFolder().toPath());
     Path root = Bukkit.getWorldContainer().toPath().resolve(a.worldName);
     oceanMode = Files.isRegularFile(root.resolve(".arch-ocean"));
+    generator = new Regenerator(this);
     if (oceanMode
         && a.db.worldId == null
         && Files.isRegularFile(root.resolve("level.dat"))
@@ -172,9 +176,12 @@ final class Imports implements Listener {
 
   List<String> receive(Player p, Wire w) {
     var u = p.getUniqueId();
+    if (w.op().equals("REGENERATE")) return generator.enqueue(p, w);
+    if (generator.enabled) throw new IllegalStateException("INCOMPATIBLE");
     if (w.op().equals("RELIEF_BEGIN")) {
       require(
-          (w.fields().size() == 3 || (oceanMode && w.fields().size() == 5))
+          (w.fields().size() == 3
+                  || (oceanMode && (w.fields().size() == 5 || w.fields().size() == 7)))
               && w.get(2).equals(Packs.PROFILE.fingerprint())
               && a.getConfig().getBoolean("transfer.enabled", true)
               && a.ocean.all.size() < 4096);
@@ -185,9 +192,17 @@ final class Imports implements Listener {
           || !a.discovery.jobs.isEmpty()) throw new IllegalStateException("BUSY");
       Spec input = Spec.read(w.get(0));
       int len = Integer.parseInt(w.get(1));
-      require(len > 0 && len <= Relief.bound(input.size()));
+      boolean saved = w.fields().size() == 7;
+      int header = saved ? Integer.parseInt(w.get(6)) : len;
+      require(header > 0 && header <= Relief.bound(input.size()) && len >= header);
+      if (saved) {
+        require(
+            "SAVE4".equals(w.get(5)) && len > header && len - header <= Cargo.limit(input.size()));
+        if (a.getConfig().getBoolean("transfer.trusted-only", false)) perm(p, "transfer.trusted");
+      } else if (oceanMode && !a.getConfig().getBoolean("transfer.allow-legacy", true))
+        throw new IllegalStateException("INCOMPATIBLE");
       var from =
-          w.fields().size() == 5
+          w.fields().size() >= 5
               ? new Relief.Origin(Integer.parseInt(w.get(3)), Integer.parseInt(w.get(4)))
               : null;
       approval = check(p, input);
@@ -201,7 +216,8 @@ final class Imports implements Listener {
       spec = input;
       offset = 0;
       until = a.ticks + 600;
-      deadline = a.ticks + 3600;
+      surfaceLength = saved ? header : 0;
+      deadline = a.ticks + (saved ? 18000 : 3600);
       bytes = new byte[len];
       a.session(u).token = null;
       return List.of(token.toString());
@@ -224,21 +240,33 @@ final class Imports implements Listener {
       return List.of("" + offset);
     }
     require(w.op().equals("RELIEF_END") && offset == bytes.length);
+    if (surfaceLength > 0 && a.getConfig().getBoolean("transfer.trusted-only", false))
+      perm(p, "transfer.trusted");
     approval = check(p, spec);
     var project = spec;
     var packed = bytes;
     var from = origin;
+    int split = surfaceLength;
     a.workers.execute(
         () -> {
           try {
             require(
                 (from == null ? Relief.identity(project, packed) : from.identity(project, packed))
                     .equals(project));
-            byte[] decoded = Relief.unpack(project.size(), packed);
+            byte[] decoded =
+                Relief.unpack(project.size(), split == 0 ? packed : Arrays.copyOf(packed, split));
+            Cargo contents =
+                split == 0
+                    ? null
+                    : Cargo.decode(
+                        Arrays.copyOfRange(packed, split, packed.length), project.size());
             Relief relief = new Relief(project, decoded);
             a.main(
                 () -> {
-                  if (from == null) find(relief);
+                  if (contents != null) {
+                    direct = new LandingPlan(contents, relief, decoded);
+                    bytes = null;
+                  } else if (from == null) find(relief);
                   else {
                     raw = decoded;
                     surveyor = new StructureSurvey(this, relief, from);
@@ -253,15 +281,20 @@ final class Imports implements Listener {
   }
 
   void quit(UUID u) {
+    generator.queue.removeIf(j -> j.user().equals(u));
     if (u.equals(owner) && !working) reset();
   }
 
   void reset() {
+    publication = null;
+    generator.clear();
     if (spawn != null) spawn.removePluginChunkTicket(a);
     owner = token = null;
     spec = null;
     bytes = raw = null;
     origin = null;
+    direct = null;
+    surfaceLength = 0;
     if (surveyor != null) surveyor.close();
     surveyor = null;
     structures = null;
@@ -333,44 +366,58 @@ final class Imports implements Listener {
                       map,
                       player,
                       request,
-                      structures == null ? new Blueprints() : structures);
+                      structures == null ? new Blueprints() : structures,
+                      generator.folder,
+                      generator.folder == null ? null : generator.pace);
+              Shelf.Field prepared;
+              try {
+                prepared =
+                    generator.folder == null
+                        ? null
+                        : shelf.read(candidate, shelf.root.resolve(map.id() + ".coast"));
+              } catch (Exception e) {
+                Files.deleteIfExists(candidate);
+                throw e;
+              }
               if (!new Rings.Space(root, Set.of()).empty(box)) {
                 Files.deleteIfExists(candidate);
                 throw new IllegalStateException("NO_OCEAN");
               }
               a.main(
-                  () -> {
-                    try {
-                      int pad = Rings.BUFFER;
-                      if (a.ocean.starter() != center
-                          || a.journey.changing
-                          || !bounds(w).contains(box)
-                          || occupied().stream().anyMatch(other -> other.gap(box) < gap)
-                          || Arrays.stream(w.getLoadedChunks())
-                              .anyMatch(
-                                  c -> {
-                                    int x = c.getX() * 16, z = c.getZ() * 16;
-                                    return x + 15 >= box.x() - pad
-                                        && z + 15 >= box.z() - pad
-                                        && x < box.x() + box.size() + pad
-                                        && z < box.z() + box.size() + pad;
-                                  })) {
-                        Files.deleteIfExists(candidate);
-                        throw new IllegalStateException("NO_OCEAN");
-                      }
-                      a.getLogger()
-                          .info(
-                              "Central island "
-                                  + center.name
-                                  + " · ring "
-                                  + site.ring()
-                                  + " · radius "
-                                  + site.radius());
-                      activate(shelf.commit(candidate, map.id()));
-                    } catch (Exception e) {
-                      failed(e);
-                    }
-                  });
+                  () ->
+                      publication =
+                          () -> {
+                            try {
+                              int pad = Rings.BUFFER;
+                              if (a.ocean.starter() != center
+                                  || a.journey.changing
+                                  || !bounds(w).contains(box)
+                                  || occupied().stream().anyMatch(other -> other.gap(box) < gap)
+                                  || Arrays.stream(w.getLoadedChunks())
+                                      .anyMatch(
+                                          c -> {
+                                            int x = c.getX() * 16, z = c.getZ() * 16;
+                                            return x + 15 >= box.x() - pad
+                                                && z + 15 >= box.z() - pad
+                                                && x < box.x() + box.size() + pad
+                                                && z < box.z() + box.size() + pad;
+                                          })) {
+                                Files.deleteIfExists(candidate);
+                                throw new IllegalStateException("NO_OCEAN");
+                              }
+                              a.getLogger()
+                                  .info(
+                                      "Central island "
+                                          + center.name
+                                          + " · ring "
+                                          + site.ring()
+                                          + " · radius "
+                                          + site.radius());
+                              activate(shelf.commit(candidate, map.id(), prepared));
+                            } catch (Exception e) {
+                              failed(e);
+                            }
+                          });
             } catch (Exception e) {
               a.main(() -> failed(e));
             }
@@ -477,12 +524,54 @@ final class Imports implements Listener {
         activate(recover.removeFirst());
         return;
       }
+      generator.tick();
       if (owner == null) return;
       if (!working) {
         if (a.ticks > until || a.ticks > deadline) {
           a.tell(owner, "ERROR", "TRANSFER_FAILED");
           reset();
         }
+        return;
+      }
+      if (generator.running != null && generator.pace.permits() == 0 && active == null) return;
+      if (publication != null) {
+        var ready = publication;
+        publication = null;
+        ready.run();
+        return;
+      }
+      if (direct != null) {
+        var next = direct;
+        if (!next.validate()) return;
+        direct = null;
+        if (generator.running != null) generator.percent = 98;
+        a.workers.execute(
+            () -> {
+              try {
+                var output = next.compile();
+                a.main(
+                    () -> {
+                      structures = next.plan;
+                      if (generator.running != null) generator.percent = 99;
+                      a.getLogger()
+                          .info(
+                              (generator.running == null ? "SAVE4" : "REGEN5")
+                                  + " · structures="
+                                  + next.cargo.buildings.size()
+                                  + " omitted="
+                                  + next.cargo.omitted
+                                  + " featureRecords="
+                                  + next.features.size()
+                                  + " chunks="
+                                  + structures.count
+                                  + " bytes="
+                                  + structures.bytes);
+                      find(output);
+                    });
+              } catch (Exception e) {
+                a.main(() -> failed(e));
+              }
+            });
         return;
       }
       if (surveyor != null) {
@@ -525,11 +614,12 @@ final class Imports implements Listener {
       i.name = spec.name();
       a.safe(i);
       require(
-          a.world().getBlockAt(s.sx(), s.sy() - 1, s.sz()).getType()
-              == Shelf.top(
-                  active.kind((s.sz() - s.z()) * s.span() + s.sx() - s.x()),
-                  s.sy() - 64,
-                  Relief.mix(spec.seed(), s.sx() - s.x(), s.sz() - s.z())));
+          active.volume() != null
+              || a.world().getBlockAt(s.sx(), s.sy() - 1, s.sz()).getType()
+                  == Shelf.top(
+                      active.kind((s.sz() - s.z()) * s.span() + s.sx() - s.x()),
+                      s.sy() - 64,
+                      Relief.mix(spec.seed(), s.sx() - s.x(), s.sz() - s.z())));
       require(a.claims.active == null && !a.ocean.all.containsKey(i.id));
       a.ocean.register(i);
       var job = a.claims.new Job();

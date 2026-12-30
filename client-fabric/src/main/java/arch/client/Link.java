@@ -33,7 +33,15 @@ final class Link {
   }
 
   static String server = "", status = "", notice = "", job = "", token = "", hash = "";
-  static boolean structures, dockSupported, natural, admin, starter, prepare, landing;
+  static boolean regenerate,
+      direct,
+      structures,
+      dockSupported,
+      natural,
+      admin,
+      starter,
+      prepare,
+      landing;
   static String sizes = "";
   static List<String> trip = List.of();
 
@@ -128,7 +136,10 @@ final class Link {
           incoming = 0;
           out.clear();
           server = status = notice = job = token = hash = "";
-          structures = dockSupported = natural = starter = admin = prepare = landing = false;
+          regenerate =
+              direct =
+                  structures =
+                      dockSupported = natural = starter = admin = prepare = landing = false;
           trip = List.of();
           Charts.clear();
           rows = details = notes = editions = List.of();
@@ -187,6 +198,8 @@ final class Link {
                 starter = w.get(3).contains("STARTER");
                 prepare = w.get(3).contains("PREPARE");
                 structures = w.get(3).contains("STRUCTURES3");
+                direct = w.get(3).contains("SAVE4");
+                regenerate = w.get(3).contains("REGEN5");
                 landing =
                     w.get(3).contains("RELIEF2")
                         && w.fields().size() > 6
@@ -195,7 +208,14 @@ final class Link {
                 send("JOURNEY", "info", "sync");
                 status = w.get(4);
               }
-              case "SURVEYS", "CHART", "STARTER", "RELIEF_BEGIN", "RELIEF_PART", "RELIEF_END" -> {}
+              case "GENERATION",
+                  "REGENERATE",
+                  "SURVEYS",
+                  "CHART",
+                  "STARTER",
+                  "RELIEF_BEGIN",
+                  "RELIEF_PART",
+                  "RELIEF_END" -> {}
               case "JOURNEY" -> {
                 if (w.fields().size() == 10) {
                   validateRow(w.get(0));

@@ -205,7 +205,11 @@ def main():
             other.insert(0,'vanilla')
         if not enabled:
             other = [v for v in other if v != 'vanilla']
-        props[key]=','.join(other+(ids if enabled else []))
+        # Server-only data, with the ocean overlay above the base Structory pack.
+        extra = ['file/'+f for f in ('archipelago-dnt.zip', 'archipelago-structory-ocean.zip')
+                 if (w/'datapacks'/f).is_file()]
+        other = [v for v in other if v not in extra]
+        props[key] = ','.join(other + (ids + extra if enabled else []))
     for key,val in {'level-name':name,'level-type':'minecraft:normal','generate-structures':'true','enable-nether':'true','allow-nether':'true'}.items():
         props[key]=val
     rewrite_bukkit = False
@@ -235,7 +239,9 @@ def main():
     out={prop:props.dumps().encode(),config:yaml_bytes(cfg),CONFIG/'worldgen.lock.json':raw}
     if not existing and not cfg.get("transfer",{}).get("natural-claims",False):
         with zipfile.ZipFile(arch[0]) as z:
-            check("arch/server/Rings.class" in z.namelist(), "Install the matching ocean plugin")
+            # Internal class names change when the distribution is obfuscated.
+            check("trial-keys.txt" in z.namelist() and "archipelago.transfer.trusted" in z.read("plugin.yml").decode(),
+                  "Install the matching ocean plugin")
         out[w/'.arch-ocean']=b''
         props['spawn-protection']='0'
         out[prop]=props.dumps().encode()

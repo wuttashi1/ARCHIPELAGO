@@ -38,7 +38,8 @@ final class Shelf extends BlockPopulator {
       UUID owner,
       UUID approval,
       ByteBuffer surface,
-      Blueprints structures) {
+      Blueprints structures,
+      Volume volume) {
     boolean covers(int x, int z) {
       return x + 15 >= survey.x() - APRON
           && z + 15 >= survey.z() - APRON
@@ -63,19 +64,43 @@ final class Shelf extends BlockPopulator {
   }
 
   Field commit(Path tmp, UUID id) throws IOException {
+    return commit(tmp, id, null);
+  }
+
+  Field commit(Path tmp, UUID id, Field prepared) throws IOException {
     Path path = root.resolve(id + ".coast");
     if (Files.exists(path)) throw new IOException("Occupied");
     Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE);
-    Field field = read(path);
+    Field field = prepared == null ? read(path) : prepared;
+    if (prepared != null) {
+      try (var channel = FileChannel.open(path, StandardOpenOption.READ)) {
+        int length = prepared.surface.capacity();
+        field =
+            new Field(
+                prepared.survey,
+                prepared.spec,
+                prepared.owner,
+                prepared.approval,
+                channel.map(FileChannel.MapMode.READ_ONLY, channel.size() - length, length),
+                prepared.structures,
+                prepared.volume);
+      }
+    }
     fields.add(field);
     return field;
   }
 
   Field read(Path path) throws IOException {
+    return read(path, path);
+  }
+
+  // Validate/index the entire generated volume on a worker before publishing the name.
+  Field read(Path path, Path destination) throws IOException {
     try (FileChannel c = FileChannel.open(path, StandardOpenOption.READ)) {
       var f = new DataInputStream(java.nio.channels.Channels.newInputStream(c));
       int format = f.readInt();
-      if (format != VERSION && format != VERSION + 1) throw new IOException("Coast version");
+      if (format != VERSION && format != VERSION + 1 && format != VERSION + 2)
+        throw new IOException("Coast version");
       var spec = Spec.read(f.readUTF());
       UUID owner = UUID.fromString(f.readUTF());
       String approval = f.readUTF();
@@ -83,13 +108,17 @@ final class Shelf extends BlockPopulator {
       if (len < 1 || len > 1000000) throw new IOException("Survey size");
       var map = Survey.decode(f.readNBytes(len));
       Blueprints structures = format == VERSION ? new Blueprints() : Blueprints.read(f, map.span());
+      Volume volume = format == VERSION + 2 ? Volume.load(f, c, map.span(), destination) : null;
       long bytes = c.size() - c.position();
       int old = 2 * spec.size() * spec.size();
       if (map.span() != spec.size()
           || (bytes != old && bytes != Relief.bytes(spec.size()))
           || !map.fingerprint().equals(Packs.PROFILE.fingerprint()))
         throw new IOException("Coast data mismatch");
-      var data = c.map(FileChannel.MapMode.READ_ONLY, c.position(), bytes);
+      ByteBuffer data =
+          path.equals(destination)
+              ? c.map(FileChannel.MapMode.READ_ONLY, c.position(), bytes)
+              : ByteBuffer.wrap(f.readNBytes((int) bytes)).asReadOnlyBuffer();
       for (int k = old; k < bytes; k++)
         if ((data.get(k) & 255) >= biomes.length) throw new IOException("Coast biome ID");
       return new Field(
@@ -98,7 +127,8 @@ final class Shelf extends BlockPopulator {
           owner,
           approval.isEmpty() ? null : UUID.fromString(approval),
           data,
-          structures);
+          structures,
+          volume);
     }
   }
 
@@ -108,20 +138,36 @@ final class Shelf extends BlockPopulator {
 
   Path store(Relief r, Survey map, UUID owner, UUID approval, Blueprints structures)
       throws IOException {
+    return store(r, map, owner, approval, structures, null, null);
+  }
+
+  Path store(
+      Relief r,
+      Survey map,
+      UUID owner,
+      UUID approval,
+      Blueprints structures,
+      Path volume,
+      TickBudget pace)
+      throws IOException {
     Path tmp = Files.createTempFile(root, "publish-", ".tmp");
     try (var stream = new FileOutputStream(tmp.toFile());
         var f = new DataOutputStream(new BufferedOutputStream(stream))) {
-      f.writeInt(structures.count == 0 ? VERSION : VERSION + 1);
+      f.writeInt(volume != null ? VERSION + 2 : structures.count == 0 ? VERSION : VERSION + 1);
       f.writeUTF(r.spec.encode());
       f.writeUTF(owner.toString());
       f.writeUTF(approval == null ? "" : approval.toString());
       byte[] raw = map.encode();
       f.writeInt(raw.length);
       f.write(raw);
-      if (structures.count > 0) structures.write(f);
+      if (structures.count > 0 || volume != null) structures.write(f);
+      if (volume != null) Volume.append(volume, r.n, f, pace);
       f.write(r.surface());
       f.flush();
       stream.getFD().sync();
+    } catch (IOException | RuntimeException ex) {
+      Files.deleteIfExists(tmp);
+      throw ex;
     }
     return tmp;
   }
@@ -179,8 +225,13 @@ final class Shelf extends BlockPopulator {
           field = f;
           break;
         }
+      Strata frame = frame(field, ox, oz);
+      if (frame != null) field.volume.finish(field, frame, chunk);
       for (int x = ox; x < ox + 16; x++)
         for (int z = oz; z < oz + 16; z++) {
+          if (frame != null
+              && field.volume.exact(field, frame, x - field.survey.x(), z - field.survey.z()))
+            continue;
           int roof = chunk.getWorld().getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
           if (roof <= 62) continue;
           int u = field == null ? -10 : x - field.survey.x(),
@@ -323,10 +374,18 @@ final class Shelf extends BlockPopulator {
     return biome;
   }
 
+  static Strata frame(Field f, int x, int z) {
+    if (f == null || f.volume == null) return null;
+    int u = x - f.survey.x(), v = z - f.survey.z();
+    if (u < 0 || v < 0 || u >= f.survey.span() || v >= f.survey.span()) return null;
+    return f.volume.get(u, v);
+  }
+
   void paint(Field f, int ox, int oz, LimitedRegion r, WorldInfo world) {
     var s = f == null ? null : f.survey;
     int n = s == null ? 1 : s.span();
     long seed = f == null ? 0 : f.spec.seed();
+    var frame = frame(f, ox, oz);
     boolean open = f == null || s.world().equals(sea);
     for (int x = ox; x < ox + 16; x++)
       for (int z = oz; z < oz + 16; z++) {
@@ -335,6 +394,10 @@ final class Shelf extends BlockPopulator {
         double dist = Math.sqrt(a * a + b * b);
         if (!open && dist >= APRON) continue;
         int i = Math.clamp(v, 0, n - 1) * n + Math.clamp(u, 0, n - 1);
+        if (frame != null && dist == 0 && f.volume.exact(f, frame, u, v)) {
+          f.volume.apply(f, frame, x, z, u, v, r);
+          continue;
+        }
         int hash = mix(seed, u, v);
         int y0 = r.getHighestBlockYAt(x, z, HeightMap.OCEAN_FLOOR),
             surface = r.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
@@ -390,6 +453,7 @@ final class Shelf extends BlockPopulator {
           int low = open && type == Biome.OCEAN ? world.getMinHeight() : 32;
           for (int y = low; y < world.getMaxHeight(); y += 4) r.setBiome(x, y, z, type);
         }
+        if (frame != null && dist == 0) f.volume.apply(f, frame, x, z, u, v, r);
         if (dist == 0
             && h > 65
             && top == Material.GRASS_BLOCK
@@ -398,7 +462,7 @@ final class Shelf extends BlockPopulator {
             && Math.abs(x - s.sx()) + Math.abs(z - s.sz()) > 5)
           r.setType(x, h + 1, z, (hash & 63) == 0 ? Material.DANDELION : Material.SHORT_GRASS);
       }
-    if (f == null) return;
+    if (f == null || f.volume != null) return;
     // Neighbouring anchors draw only their own pixels in this chunk. Order is irrelevant.
     for (int x = ox - 3; x < ox + 19; x++)
       for (int z = oz - 3; z < oz + 19; z++) {

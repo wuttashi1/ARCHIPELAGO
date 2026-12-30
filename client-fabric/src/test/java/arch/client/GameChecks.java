@@ -537,6 +537,32 @@ public class GameChecks implements ClientModInitializer {
                       && mc.player != null
                       && (mc.gui.screen() == null
                           || Boolean.getBoolean("arch.structureTest") && time > 100)) {
+                    if (System.getenv("ARCH_NET_PROJECT") != null) {
+                      if (!Link.direct && !Link.regenerate)
+                        throw new AssertionError("Transfer protocol missing");
+                      if (Link.regenerate && tabTicks == 5) {
+                        Link.send(
+                            "RELIEF_BEGIN",
+                            Spec.basic(42L, 150, "Legacy").encode(),
+                            "4",
+                            arch.Packs.PROFILE.fingerprint());
+                      }
+                      if (tabTicks++ < 85) return;
+                      var path =
+                          Library.dir.resolve(
+                              java.util.UUID.fromString(System.getenv("ARCH_NET_PROJECT"))
+                                  + ".relief");
+                      try (var f =
+                          new java.io.DataInputStream(java.nio.file.Files.newInputStream(path))) {
+                        f.readUTF();
+                        Workshop.openProject(new Panel(null), Spec.read(f.readUTF()));
+                        stage = 13;
+                        time = 0;
+                        return;
+                      } catch (java.io.IOException e) {
+                        throw new AssertionError(e);
+                      }
+                    }
                     if (Boolean.getBoolean("arch.structureTest")
                         && Integer.getInteger("arch.packtest", 0) == 1) {
                       if (tabTicks++ < 85) return;

@@ -1,4 +1,9 @@
 {
+  "arch.archiveTip": "Reading structures from the local save. Large islands take a little longer.",
+  "arch.saveFailure": "Save missing or incomplete. Open the world and survey it again.",
+  "arch.directHint": "Publish this island with its structures? Structures included —",
+  "arch.outsideHint": "Outside the area or cut by the map edge —",
+  "arch.ARCHIVE_PACK": "The server needs a matching structure or loot pack. Contact an administrator.",
   "arch.back": "Back",
   "arch.new": "Create island",
   "arch.projects": "My projects",
@@ -261,5 +266,15 @@
   "arch.settingsMenu": "Island controls",
   "arch.dockApply": "Apply",
   "arch.dockRetry": "Reopen the menu",
-  "arch.dockWait": "Request sent…"
+  "arch.dockWait": "Request sent…",
+  "arch.regenTitle": "Preparing your island",
+  "arch.regenQueue": "Queue position",
+  "arch.regenWait": "Generating in Fabric",
+  "arch.regenHint": "The server recreates this area from its seed and coordinates. Local edits stay in your save.",
+  "arch.regenTip": "Stay connected while the island is generated. Large islands take time. Submit only once.",
+  "arch.regenDiff": "Preview differs. The server used its own terrain.",
+  "arch.GENERATOR_MISSING": "The admin needs to install the Fabric generator.",
+  "arch.GENERATOR_PROFILE": "Your world generation mods differ from the server.",
+  "arch.regenPaused": "Paused · busy server",
+  "arch.regenSlow": "Generating at reduced speed"
 }

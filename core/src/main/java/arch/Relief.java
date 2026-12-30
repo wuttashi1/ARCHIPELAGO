@@ -136,6 +136,10 @@ public final class Relief {
   }
 
   public Relief(Spec s, byte[] source, BitSet reserved) throws IOException {
+    this(s, source, reserved, null);
+  }
+
+  public Relief(Spec s, byte[] source, BitSet reserved, byte[] foundations) throws IOException {
     spec = s;
     n = s.size();
     if (source.length != 2 * n * n && source.length != bytes(n)) throw new IOException("Size");
@@ -169,6 +173,14 @@ public final class Relief {
         cover[i] = (byte) c;
       }
     }
+    if (foundations != null) {
+      if (foundations.length != height.length) throw new IOException("Foundation size");
+      for (int i = 0; i < height.length; i++)
+        if ((foundations[i] & 255) > (height[i] & 255)) {
+          height[i] = foundations[i];
+          cover[i] = (byte) (cover[i] & 240);
+        }
+    }
     // Bound cliff gradients, including malformed client data, without smoothing whole valleys.
     for (int step : new int[] {1, -1})
       for (int count = 0; count < n * n; count++) {
@@ -189,6 +201,10 @@ public final class Relief {
       counts[zone(i)]++;
       if (y <= 1 && kind(i) != STONE) cover[i] = (byte) ((zone(i) << 4) | SAND);
       if (y > 0
+          && x > 0
+          && z > 0
+          && x < n - 1
+          && z < n - 1
           && (reserved == null || !reserved.get(i))
           && max(
                   max(abs(height(i - 1) - y), abs(height(i + 1) - y)),
@@ -235,7 +251,13 @@ public final class Relief {
   }
 
   public boolean tree(int i) {
-    if (height(i) < 2 || kind(i) < OAK || max(abs(i % n - sx), abs(i / n - sz)) <= 5) return false;
+    if (i % n < 2
+        || i % n >= n - 2
+        || i / n < 2
+        || i / n >= n - 2
+        || height(i) < 2
+        || kind(i) < OAK
+        || max(abs(i % n - sx), abs(i / n - sz)) <= 5) return false;
     int x = i % n, z = i / n;
     for (int dz = -2; dz <= 2; dz++)
       for (int dx = -2; dx <= 2; dx++) {
@@ -252,7 +274,11 @@ public final class Relief {
     byte[] thumb = new byte[32], chart = new byte[96 * 96];
     for (int j = 0; j < chart.length; j++) {
       int u = j % 96, v = j / 96, i = ((2 * v + 1) * n / 192) * n + (2 * u + 1) * n / 192;
-      if (!bits.get(i)) continue;
+      if (!bits.get(i)
+          || i % n < n / 128 + 1
+          || i % n >= n - n / 128 - 1
+          || i / n < n / 128 + 1
+          || i / n >= n - n / 128 - 1) continue;
       int k = (v / 6) * 16 + u / 6;
       thumb[k >>> 3] |= (byte) (1 << (k % 8));
       int t =
@@ -322,6 +348,28 @@ public final class Relief {
     public Origin {
       if (Math.abs((long) x) > 29_990_000 || Math.abs((long) z) > 29_990_000)
         throw new IllegalArgumentException("Origin");
+    }
+
+    public Spec generation(Spec s, String profile, String digest) {
+      if (!Set.of("base", "dnt").contains(profile) || !digest.matches("[0-9a-f]{64}"))
+        throw new IllegalArgumentException("Profile");
+      String key =
+          "fabric5/"
+              + Packs.PROFILE.fingerprint()
+              + "/"
+              + profile
+              + "/"
+              + s.seed()
+              + "/"
+              + s.size()
+              + "/"
+              + x
+              + "/"
+              + z
+              + "/"
+              + digest;
+      return Spec.basic(s.seed(), s.size(), s.name())
+          .withId(UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     public Spec identity(Spec s, byte[] compressed) {

@@ -29,6 +29,16 @@ scan:
   disk-mib: 320
   overworld-per-tick: 1
 transfer:
+  # RC13. When enabled in ocean mode, incoming block uploads are always refused.
+  generator:
+    enabled: true
+    memory-mib: 3072
+    cores: 4
+    timeout-minutes: 120
+  # The following two options apply only when generator.enabled is explicitly false.
+  trusted-only: true
+  # The old RELIEF2/STRUCTURES3 protocol cannot include local structure snapshots.
+  allow-legacy: false
   natural-claims: false
   ring-clearance: 640
   enabled: true
