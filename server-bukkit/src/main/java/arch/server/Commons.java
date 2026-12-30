@@ -26,7 +26,35 @@ final class Commons implements Listener {
     load();
   }
 
+  final Set<String> builders = new HashSet<>();
+  final Map<UUID, Set<String>> extra = new HashMap<>();
+
+  void loadAccess() {
+    builders.clear();
+    for (String entry : a.getConfig().getStringList(StarterAccess.BUILDERS))
+      builders.add(entry.toLowerCase(Locale.ROOT));
+    extra.clear();
+    var section = a.getConfig().getConfigurationSection(StarterAccess.EXTRA);
+    if (section != null)
+      for (String id : section.getKeys(false)) {
+        try {
+          var set = new HashSet<>(section.getStringList(id));
+          set.retainAll(StarterAccess.RIGHTS);
+          set.remove("build");
+          if (!set.isEmpty()) extra.put(UUID.fromString(id), Set.copyOf(set));
+        } catch (IllegalArgumentException ex) {
+          a.getLogger().warning("Invalid starter access UUID " + id);
+        }
+      }
+  }
+
+  boolean trusted(UUID id, String name) {
+    return builders.contains(id.toString())
+        || name != null && builders.contains(name.toLowerCase(Locale.ROOT));
+  }
+
   void load() {
+    loadAccess();
     plots.clear();
     for (String line : a.getConfig().getStringList("starter-island.commons"))
       plots.add(Plot.parse(line));
@@ -37,11 +65,8 @@ final class Commons implements Listener {
   }
 
   boolean builder(Player p) {
-    if (a.db.player(p.getUniqueId()).seconds >= hours() * 3600L) return true;
-    for (String entry : a.getConfig().getStringList("starter-island.builders"))
-      if (entry.equalsIgnoreCase(p.getName()) || entry.equalsIgnoreCase(p.getUniqueId().toString()))
-        return true;
-    return false;
+    return trusted(p.getUniqueId(), p.getName())
+        || StarterAccess.earned(a.db.player(p.getUniqueId()).seconds, hours());
   }
 
   boolean zone(Location l) {
@@ -89,13 +114,10 @@ final class Commons implements Listener {
   }
 
   boolean allowed(Player p, Location l, String action) {
-    if (!Set.of("break", "place", "waterBuild", "containers", "switches").contains(action))
-      return false;
-    if (action.equals("containers")) {
-      Block b = l.getBlock();
-      return p.hasPermission("archipelago.admin.panel") || share(b);
-    }
-    if (builder(p)) return true;
+    var rights = extra.getOrDefault(p.getUniqueId(), Set.of());
+    if (StarterAccess.allows(action, builder(p), rights)) return true;
+    if (action.equals("containers"))
+      return p.hasPermission("archipelago.admin.panel") || share(l.getBlock());
     return action.equals("break") && zone(l) && harvest(l.getBlock());
   }
 

@@ -49,6 +49,7 @@ starter-island:
   size: 1000
   build-hours: 24
   builders: []
+  access: {}
   commons: []
   enabled: true
   teleport-on-first-join: true

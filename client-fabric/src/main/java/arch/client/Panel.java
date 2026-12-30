@@ -347,6 +347,8 @@ final class Panel extends Screen {
       routes.add(new Route(tr("manage"), "compass_16", () -> command("island menu")));
       if (Link.admin)
         routes.add(new Route(tr("adminDock"), "redstone", () -> command("arch admin menu")));
+      if (Link.directoryUI)
+        routes.add(new Route(tr("playerList"), "name_tag", () -> command("arch admin players")));
       if (Link.natural)
         routes.add(new Route(tr("choose"), "map", () -> mc.gui.setScreen(new Charts(this, 0))));
       if (Link.landing) routes.add(new Route(tr("workshop"), "wheat", () -> go(Tab.NEW)));
@@ -385,7 +387,7 @@ final class Panel extends Screen {
               }));
       if (Link.starter)
         routes.add(new Route(tr("starter"), "bell", () -> mc.gui.setScreen(new Charts(this, 2))));
-      if (Link.admin) routes.add(new Route(tr("admin"), "redstone", () -> go(Tab.ADMIN)));
+      if (Link.admin) routes.add(new Route(tr("adminTools"), "writable_book", () -> go(Tab.ADMIN)));
     }
     if (!Link.landing) routes.add(new Route(tr("new"), "feather", () -> go(Tab.NEW)));
     routes.add(
@@ -737,7 +739,7 @@ final class Panel extends Screen {
             });
         btn(2, 2, 2, tr("requests"), () -> Link.send("ADMIN", "request", "list"));
         btn(0, 3, 2, tr("queue"), () -> Link.send("ADMIN", "queue"));
-        btn(2, 3, 2, "Audit", () -> Link.send("ADMIN", "audit"));
+        btn(2, 3, 2, tr("auditLog"), () -> Link.send("ADMIN", "audit"));
         btn(0, 4, 2, tr("photo"), () -> Link.send("ADMIN", "moderate", "list"));
         btn(2, 4, 2, tr("description"), () -> Link.send("ADMIN", "description", "list"));
       }

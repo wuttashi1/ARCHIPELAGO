@@ -388,7 +388,37 @@ public class GameChecks implements ClientModInitializer {
                   if (Harvest.active != null && galleryTicks++ == 2) shot(mc, "mapping");
                   if (mc.gui.screen() instanceof Workshop w && w.relief != null) step();
                 }
-                case 91, 92, 93, 94, 95, 96 -> {
+                case 91,
+                    92,
+                    93,
+                    94,
+                    95,
+                    96,
+                    101,
+                    102,
+                    103,
+                    104,
+                    105,
+                    106,
+                    107,
+                    108,
+                    109,
+                    110,
+                    111,
+                    112,
+                    113,
+                    114,
+                    115,
+                    116,
+                    117,
+                    118,
+                    119,
+                    120,
+                    121,
+                    122,
+                    123,
+                    124,
+                    125 -> {
                   if (!(mc.gui.screen() instanceof DockScreen d)) return;
                   switch (stage) {
                     case 91 -> {
@@ -411,9 +441,108 @@ public class GameChecks implements ClientModInitializer {
                       d.press(10, "L", "");
                     }
                     case 96 -> {
+                      if (!d.players() || d.row(10) == null) throw new AssertionError("Directory");
+                      shot(mc, "fabric-players");
+                      d.box.setValue("menupi");
+                      d.setFocused(d.box);
+                      if (!d.keyPressed(new net.minecraft.client.input.KeyEvent(257, 0, 0)))
+                        throw new AssertionError("Enter");
+                      stage = 100;
+                    }
+                    case 101 -> {
+                      if (!d.players() || !d.row(10).label().equals("MenuPilot") || d.results != 1)
+                        throw new AssertionError("Player search");
+                      if (d.row(11).label().startsWith("✓")) d.press(11, "L", "");
+                      else {
+                        d.press(11, "L", "");
+                        stage = 102;
+                      }
+                    }
+                    case 102 -> d.press(11, "L", "");
+                    case 103 -> {
+                      if (!d.row(11).label().startsWith("✓")) throw new AssertionError("Build");
+                      shot(mc, "fabric-search");
+                      d.press(10, "L", "");
+                    }
+                    case 104 -> {
+                      shot(mc, "fabric-profile");
+                      if (!d.row(12).label().startsWith("✓")) throw new AssertionError("Profile");
+                      d.press(14, "L", "");
+                    }
+                    case 105 -> {
+                      shot(mc, "fabric-starter-access");
+                      d.press(10, "L", "");
+                    }
+                    case 106 -> {
+                      shot(mc, "fabric-confirm");
+                      d.press(21, "L", "");
+                    }
+                    case 107 -> {
+                      if (d.rows.stream().filter(r -> r.label().startsWith("✓")).count() != 6)
+                        throw new AssertionError("Full");
+                      d.press(13, "L", "");
+                    }
+                    case 108 -> {
+                      if (!d.row(13).label().startsWith("×") || !d.row(12).label().startsWith("✓"))
+                        throw new AssertionError("Separate rights");
+                      shot(mc, "fabric-custom-access");
+                      d.press(13, "L", "");
+                    }
+                    case 109 -> d.press(10, "L", "");
+                    case 110 -> d.press(21, "L", "");
+                    case 111 -> {
+                      if (d.rows.stream().anyMatch(r -> r.label().startsWith("✓")))
+                        throw new AssertionError("Revoke");
+                      d.press(45, "L", "");
+                    }
+                    case 112 -> d.press(16, "L", "");
+                    case 113 -> {
+                      shot(mc, "fabric-sizes");
+                      d.press(15, "L", "");
+                    }
+                    case 114 -> {
+                      if (!d.row(15).label().startsWith("✓"))
+                        throw new AssertionError("Grant size");
+                      d.press(15, "L", "");
+                    }
+                    case 115 -> d.press(45, "L", "");
+                    case 116 -> d.press(20, "L", "");
+                    case 117 -> {
+                      shot(mc, "fabric-settle");
+                      d.press(45, "L", "");
+                    }
+                    case 118 -> d.press(45, "L", "");
+                    case 119 -> {
+                      if (!d.players() || !d.text.equals("menupi"))
+                        throw new AssertionError("Remember filter");
+                      d.press(4, "SEARCH", "");
+                    }
+                    case 120 -> {
+                      mc.options.guiScale().set(3);
+                      mc.resizeGui();
+                    }
+                    case 121 -> {
+                      shot(mc, "fabric-players-small");
+                      if (d.serverPages > 1) d.press(51, "L", "");
+                      else d.press(2, "L", "");
+                    }
+                    case 122 -> {
+                      shot(mc, "fabric-next");
+                      d.press(3, "SEARCH", "");
+                    }
+                    case 123 -> {
+                      shot(mc, "fabric-trusted");
+                      if (d.filter != 2) throw new AssertionError("Filter");
+                      d.press(45, "L", "");
+                    }
+                    case 124 -> d.press(12, "L", "");
+                    case 125 -> {
                       shot(mc, "fabric-spawn");
+                      mc.options.guiScale().set(2);
+                      mc.resizeGui();
                       d.onClose();
                       Link.send("MENU_MODE", "INVENTORY");
+                      stage = 96;
                     }
                   }
                   step();

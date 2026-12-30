@@ -18,12 +18,14 @@ import org.bukkit.inventory.meta.SkullMeta;
 
 final class DockMenu implements Listener {
   final Archipelago a;
+  final PlayerMenu directory;
 
   DockMenu(Archipelago app) {
     a = app;
+    directory = new PlayerMenu(this);
   }
 
-  static final String ADMIN = "admin.panel", TRUST = "starter-island.builders";
+  static final String ADMIN = "admin.panel", TRUST = StarterAccess.BUILDERS;
   static final int[] SLOTS = {
     10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39,
     40, 41, 42, 43
@@ -86,6 +88,15 @@ final class DockMenu implements Listener {
       if (!views.containsKey(who)) v.question.back.run();
       return;
     }
+    if (action.equals("SEARCH")) {
+      require(
+          v.page.admin
+              && v.page.search != null
+              && w.get(1).matches("[1-4]")
+              && w.get(3).matches("[a-zA-Z0-9_]{0,16}"));
+      v.page.search.accept(w.get(3), Integer.parseInt(w.get(1)));
+      return;
+    }
     int slot = Integer.parseInt(w.get(1));
     var callback = v.page.actions.get(slot);
     require(
@@ -109,6 +120,9 @@ final class DockMenu implements Listener {
     final boolean admin;
     final Map<Integer, Consumer<Boolean>> actions = new HashMap<>();
     boolean used;
+    String layout = "";
+    BiConsumer<String, Integer> search;
+    final Map<Integer, UUID> faces = new TreeMap<>();
 
     public Inventory getInventory() {
       return bag;
@@ -166,6 +180,8 @@ final class DockMenu implements Listener {
 
     void head(int k, UUID u, String title, Runnable run, String... lore) {
       put(k, Material.PLAYER_HEAD, title, run, lore);
+      faces.put(k, u);
+      if (a.session(p.getUniqueId()).dock && a.session(p.getUniqueId()).directoryUI) return;
       var stack = bag.getItem(k);
       var meta = (SkullMeta) stack.getItemMeta();
       meta.setOwningPlayer(Bukkit.getOfflinePlayer(u));
@@ -187,6 +203,15 @@ final class DockMenu implements Listener {
       if (a.session(uid).dock) {
         var fields = new ArrayList<String>();
         fields.add(clean(title));
+        if (a.session(uid).directoryUI) {
+          if (!layout.isEmpty()) fields.add("@" + layout);
+          if (!faces.isEmpty()) {
+            StringJoiner line = new StringJoiner("|");
+            line.add("@faces");
+            faces.forEach((slot, id) -> line.add(slot + ":" + id));
+            fields.add(line.toString());
+          }
+        }
         for (var e : labels.entrySet()) {
           int k = e.getKey();
           String material = bag.getItem(k).getType().name().toLowerCase(Locale.ROOT);
@@ -292,7 +317,8 @@ final class DockMenu implements Listener {
                   if (q.until > System.currentTimeMillis()
                       && !text.equalsIgnoreCase("отмена")
                       && !text.equalsIgnoreCase("cancel")) q.input.accept(text);
-                  q.back.run();
+                  if (!(p.getOpenInventory().getTopInventory().getHolder() instanceof Page))
+                    q.back.run();
                 }));
   }
 
@@ -301,6 +327,11 @@ final class DockMenu implements Listener {
     if (op.equals("menu") || args.length == 0) {
       prompts.remove(p.getUniqueId());
       home(p);
+      return true;
+    }
+    if (op.equals("admin") && args.length >= 2 && args[1].equalsIgnoreCase("players")) {
+      require(args.length <= 3);
+      directory.open(p, args.length == 3 ? args[2] : "");
       return true;
     }
     if (personal) {
@@ -363,6 +394,7 @@ final class DockMenu implements Listener {
 
   void confirm(Page from, String text, Runnable ok, Runnable back) {
     Page q = new Page(from.p, from.admin, "Подтверждение", back);
+    q.layout = "confirm";
     q.put(
         21,
         Material.LIME_CONCRETE,
@@ -688,8 +720,16 @@ final class DockMenu implements Listener {
           () ->
               confirm(
                   m, "Получить случайный остров", () -> cmd(p, "island random"), () -> home(p)));
-    if (p.hasPermission("archipelago." + ADMIN))
+    if (p.hasPermission("archipelago." + ADMIN)) {
+      m.layout = "home";
       m.put(53, Material.NETHER_STAR, "§6Управление сервером", () -> admin(p));
+      m.put(
+          51,
+          Material.PLAYER_HEAD,
+          "Игроки",
+          () -> directory.open(p, ""),
+          "Стройка без ожидания и личные права");
+    }
     m.show();
   }
 
@@ -905,51 +945,72 @@ final class DockMenu implements Listener {
   }
 
   void admin(Player p) {
-    Page m = new Page(p, true, "Капитанская рубка", () -> home(p));
-    m.put(10, Material.BELL, "§6Стартовый остров", () -> spawn(p), "Вход, порт и стройка");
+    var m = new Page(p, true, "Управление сервером", () -> home(p));
+    m.put(
+        10, Material.PLAYER_HEAD, "Игроки", () -> directory.open(p, ""), "Стройка и личные права");
     m.put(
         12,
-        Material.GOLDEN_AXE,
-        "§aОбщие зоны",
-        () -> zones(p),
-        "Границы по вершинам",
-        "Сундуки, деревья и урожай");
-    m.put(14, Material.PLAYER_HEAD, "§bСтроители", () -> builders(p, 0), "Доступ без ожидания");
-    m.put(16, Material.SHIELD, "§bЗащита спавна", () -> flags(p, true), "Права и защита мира");
+        Material.BELL,
+        "Стартовый остров",
+        () -> starterSettings(p),
+        "Защита, общие зоны и порт");
+    m.put(14, Material.FILLED_MAP, "Острова", () -> islandSettings(p), "Владельцы и генерация");
+    m.put(16, Material.WRITABLE_BOOK, "Заявки", () -> moderate(p, 0), "Размеры и описания");
     m.put(
         20,
         Material.OAK_BOAT,
         "Первое путешествие",
         () -> flags(p, false),
-        "Перенос, лодка и курс");
+        "Перенос, лодка и навигация");
+    m.put(22, Material.REPEATER, "Сервер", () -> system(p), "Лимиты, миры и журнал");
+    m.show();
+  }
+
+  void starterSettings(Player p) {
+    var m = new Page(p, true, "Стартовый остров", () -> admin(p));
     m.put(
-        22,
-        Material.GRASS_BLOCK,
-        "Генерация",
-        () -> generation(p),
-        "Перенос из Fabric и поиск островов");
-    m.put(24, Material.CLOCK, "Прогресс", () -> progress(p), "Размеры и активное время");
+        10,
+        Material.PLAYER_HEAD,
+        "Доступ игрокам",
+        () -> directory.open(p, ""),
+        "Без ожидания · " + a.commons.hours() + " ч");
     m.put(
-        30,
-        Material.WRITABLE_BOOK,
-        "Заявки и описания",
-        () -> moderate(p, 0),
-        "Очередь на проверку");
-    m.put(32, Material.ENDER_EYE, "Миры и журнал", () -> rules(p), "Крыша Ада, элитры и защита");
+        12, Material.SHIELD, "Права для всех", () -> flags(p, true), "Что разрешено по умолчанию");
+    m.put(14, Material.BELL, "Порт и стройка", () -> spawn(p), "Точка входа и часы до стройки");
+    m.put(16, Material.GOLDEN_AXE, "Общие зоны", () -> zones(p), "Сундуки и сбор урожая");
+    m.show();
+  }
+
+  void islandSettings(Player p) {
+    var m = new Page(p, true, "Острова", () -> admin(p));
+    m.put(10, Material.FILLED_MAP, "Все острова", () -> registry(p, 0), "Найти остров и владельца");
+    m.put(12, Material.GRASS_BLOCK, "Генерация", () -> generation(p), "Размеры, зазоры и поиск");
+    m.put(14, Material.CLOCK, "Очередь и отмена", () -> queue(p), "Проверить активные задания");
+    m.show();
+  }
+
+  void system(Player p) {
+    var m = new Page(p, true, "Сервер", () -> admin(p));
+    m.put(10, Material.CLOCK, "Общие лимиты", () -> progress(p), "Размеры, время и AFK");
+    m.put(12, Material.ENDER_EYE, "Правила миров", () -> rules(p), "Ад, Энд и защита чата");
     m.put(
-        40,
+        14,
         Material.RECOVERY_COMPASS,
         "Журнал действий",
-        () -> lines(p, true, "Журнал", a.admin(p, new String[] {"audit"}), 0, () -> admin(p)));
-    m.put(38, Material.CLOCK, "Очередь и отмена", () -> queue(p));
-    m.put(42, Material.FILLED_MAP, "Управление островами", () -> registry(p, 0));
-    m.put(34, Material.REPEATER, "Перечитать настройки", () -> cmd(p, "arch admin reload"));
+        () -> lines(p, true, "Журнал", a.admin(p, new String[] {"audit"}), 0, () -> system(p)),
+        "Последние изменения");
+    m.put(
+        16,
+        Material.REPEATER,
+        "Перечитать настройки",
+        () -> cmd(p, "arch admin reload"),
+        "Загрузить конфигурацию с диска");
     m.show();
   }
 
   void queue(Player p) {
     perm(p, "admin.queue");
-    var m = new Page(p, true, "Очередь", () -> admin(p));
+    var m = new Page(p, true, "Очередь", () -> islandSettings(p));
     var job = a.claims.active;
     m.put(
         13,
@@ -975,7 +1036,7 @@ final class DockMenu implements Listener {
   }
 
   void registry(Player p, int n) {
-    var m = new Page(p, true, "Все острова", () -> admin(p));
+    var m = new Page(p, true, "Все острова", () -> islandSettings(p));
     var rows = List.copyOf(a.ocean.all.values());
     for (int j = 0; j < 28 && n * 28 + j < rows.size(); j++) {
       var i = rows.get(n * 28 + j);
@@ -1085,7 +1146,7 @@ final class DockMenu implements Listener {
   }
 
   void spawn(Player p) {
-    var m = new Page(p, true, "Стартовый остров", () -> admin(p));
+    var m = new Page(p, true, "Порт и стройка", () -> starterSettings(p));
     Runnable back = () -> spawn(p);
     number(m, 10, "Часы до строительства", "starter-island.build-hours", 0, 100000, 1, back);
     setting(m, 19, "Стартовый остров", "starter-island.enabled", back);
@@ -1123,7 +1184,14 @@ final class DockMenu implements Listener {
 
   void flags(Player p, boolean lobby) {
     var m =
-        new Page(p, true, lobby ? "Глобальные разрешения" : "Первое путешествие", () -> admin(p));
+        new Page(
+            p,
+            true,
+            lobby ? "Права всех на спавне" : "Первое путешествие",
+            () -> {
+              if (lobby) starterSettings(p);
+              else admin(p);
+            });
     Runnable back = () -> flags(p, lobby);
     var keys = new ArrayList<>(lobby ? Harbour.PROTECTION : Harbour.SETTINGS);
     if (!lobby)
@@ -1178,7 +1246,7 @@ final class DockMenu implements Listener {
   }
 
   void generation(Player p) {
-    var m = new Page(p, true, "Острова и океан", () -> admin(p));
+    var m = new Page(p, true, "Острова и океан", () -> islandSettings(p));
     Runnable back = () -> generation(p);
     setting(m, 10, "Создание новых островов", "transfer.enabled", back);
     number(m, 12, "Колец на поиск", "transfer.attempts", 1, 80, 1, back);
@@ -1212,7 +1280,7 @@ final class DockMenu implements Listener {
   }
 
   void progress(Player p) {
-    var m = new Page(p, true, "Прогресс и права", () -> admin(p));
+    var m = new Page(p, true, "Общие лимиты", () -> system(p));
     Runnable back = () -> progress(p);
     number(m, 10, "300 блоков, ч", "progression.300", 1, a.large - 1, 1, back);
     number(m, 12, "500 блоков, ч", "progression.500", a.medium + 1, 100000, 1, back);
@@ -1220,74 +1288,12 @@ final class DockMenu implements Listener {
     number(m, 16, "Стройка, ч", "starter-island.build-hours", 0, 100000, 1, back);
     setting(m, 21, "OP без лимита размера", "administration.op-bypass-size-limit", back);
     setting(m, 23, "OP без ожидания", "administration.op-bypass-cooldown", back);
-    m.put(31, Material.PLAYER_HEAD, "Настройки игрока", () -> players(p, 0));
-    m.show();
-  }
-
-  void players(Player p, int n) {
-    var m = new Page(p, true, "Права игроков", () -> progress(p));
-    var list = List.copyOf(a.db.names.keySet());
-    for (int j = 0; j < 28 && 28 * n + j < list.size(); j++) {
-      UUID u = list.get(n * 28 + j);
-      m.head(SLOTS[j], u, nick(u), () -> player(p, u), a.db.player(u).seconds / 3600 + " ч");
-    }
-    m.pages(n, list.size(), k -> players(p, k));
-    m.show();
-  }
-
-  void player(Player p, UUID u) {
-    var m = new Page(p, true, "Права · " + nick(u), () -> players(p, 0));
-    Runnable back = () -> player(p, u);
-    var progress = a.db.player(u);
-    int pos = 10;
-    for (int size : arch.Spec.SIZES) {
-      boolean active = progress.grants.contains(size);
-      m.toggle(
-          pos++,
-          "Размер " + size,
-          active,
-          () -> {
-            a.admin(p, new String[] {active ? "revoke" : "grant", u.toString(), "" + size});
-            back.run();
-          },
-          "Дополнительное разрешение");
-    }
-    m.put(
-        20,
-        Material.CLOCK,
-        "Активное время",
-        () ->
-            ask(
-                m,
-                "Сколько часов установить?",
-                value -> a.admin(p, new String[] {"playtime", "set", u.toString(), value}),
-                back),
-        progress.seconds / 3600 + " ч");
-    m.put(
-        22,
-        Material.DAYLIGHT_DETECTOR,
-        "Сбросить ожидание",
-        () ->
-            confirm(
-                m,
-                "Разрешить новое заселение",
-                () -> a.admin(p, new String[] {"cooldown", "reset", u.toString()}),
-                back));
-    m.put(
-        24,
-        Material.ENDER_PEARL,
-        "Восстановить перенос",
-        () ->
-            confirm(
-                m,
-                "Вернуть разовый перенос",
-                () -> cmd(p, "arch travel grant " + u + " confirm"),
-                back));
+    m.put(31, Material.PLAYER_HEAD, "Настройки игрока", () -> directory.open(p, ""));
     m.show();
   }
 
   void rules(Player p) {
-    var m = new Page(p, true, "Миры и журнал", () -> admin(p));
+    var m = new Page(p, true, "Миры и журнал", () -> system(p));
     int slot = 10;
     for (String[] r :
         new String[][] {
@@ -1363,7 +1369,7 @@ final class DockMenu implements Listener {
   }
 
   void builders(Player p, int n) {
-    var m = new Page(p, true, "Строители спавна", () -> admin(p));
+    var m = new Page(p, true, "Список строителей", () -> directory.open(p, ""));
     Runnable back = () -> builders(p, 0);
     var entries = new ArrayList<>(a.getConfig().getStringList(TRUST));
     m.put(
@@ -1408,7 +1414,7 @@ final class DockMenu implements Listener {
   }
 
   void zones(Player p) {
-    var m = new Page(p, true, "Общие зоны", () -> admin(p));
+    var m = new Page(p, true, "Общие зоны", () -> starterSettings(p));
     var c = a.commons;
     UUID id = p.getUniqueId();
     Runnable back = () -> zones(p);

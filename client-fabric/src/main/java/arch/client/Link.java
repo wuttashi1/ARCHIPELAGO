@@ -38,6 +38,7 @@ final class Link {
       structures,
       dockSupported,
       natural,
+      directoryUI,
       admin,
       starter,
       prepare,
@@ -102,7 +103,7 @@ final class Link {
 
   static void tick() {
     if (hello > 0 && --hello % 40 == 0 && !online() && ClientPlayNetworking.canSend(Packet.TYPE))
-      send("HELLO", "ATLAS4", "DOCK7", Library.fabricMenu ? "FABRIC" : "INVENTORY");
+      send("HELLO", "ATLAS4", "DOCK7", "PLAYERS1", Library.fabricMenu ? "FABRIC" : "INVENTORY");
     if (!out.isEmpty() && ClientPlayNetworking.canSend(Packet.TYPE))
       ClientPlayNetworking.send(new Packet(out.remove()));
   }
@@ -139,7 +140,8 @@ final class Link {
           regenerate =
               direct =
                   structures =
-                      dockSupported = natural = starter = admin = prepare = landing = false;
+                      directoryUI =
+                          dockSupported = natural = starter = admin = prepare = landing = false;
           trip = List.of();
           Charts.clear();
           rows = details = notes = editions = List.of();
@@ -165,7 +167,12 @@ final class Link {
                 if (w.op().equals("MENU_INPUT")
                     && (inputRequest == null || System.nanoTime() > inputUntil)) return;
                 inputRequest = null;
-                mc.gui.setScreen(new DockScreen(w));
+                var next = new DockScreen(w);
+                if (mc.gui.screen() instanceof DockScreen prev
+                    && !prev.question
+                    && !next.question
+                    && prev.getTitle().equals(next.getTitle())) next.page = prev.page;
+                mc.gui.setScreen(next);
                 return;
               }
               case "MENU_MODE" -> {
@@ -194,7 +201,8 @@ final class Link {
                 server = UUID.fromString(w.get(0)).toString();
                 dockSupported = w.get(3).contains(" DOCK7");
                 natural = w.get(3).contains(" NATURAL");
-                admin = w.get(3).contains("ADMIN");
+                directoryUI = w.get(3).contains(" PLAYERS1");
+                admin = w.get(3).contains(" ADMIN");
                 starter = w.get(3).contains("STARTER");
                 prepare = w.get(3).contains("PREPARE");
                 structures = w.get(3).contains("STRUCTURES3");

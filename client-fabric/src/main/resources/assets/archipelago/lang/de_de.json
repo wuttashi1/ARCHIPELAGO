@@ -276,5 +276,16 @@
   "arch.GENERATOR_MISSING": "Der Fabric-Generator muss installiert werden.",
   "arch.GENERATOR_PROFILE": "Die Weltgenerierungsmods stimmen nicht überein.",
   "arch.regenPaused": "Pause · Server ausgelastet",
-  "arch.regenSlow": "Langsamere Generierung"
+  "arch.regenSlow": "Langsamere Generierung",
+  "arch.playerList": "Spieler",
+  "arch.serverMenu": "Server",
+  "arch.findName": "Spieler suchen",
+  "arch.findGo": "Suchen",
+  "arch.skipBuild": "Ohne",
+  "arch.shortHours": "Std.",
+  "arch.buildOn": "Bauen erlaubt",
+  "arch.buildDefault": "Standard",
+  "arch.adminTools": "Adminbefehle",
+  "arch.auditLog": "Protokoll",
+  "arch.spawnBuild": "Bauen am Spawn"
 }

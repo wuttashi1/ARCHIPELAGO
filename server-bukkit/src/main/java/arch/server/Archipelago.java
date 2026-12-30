@@ -80,7 +80,7 @@ public final class Archipelago extends JavaPlugin implements PluginMessageListen
     UUID token;
     Spec spec;
     final Set<Long> steps = new HashSet<>();
-    boolean hello, atlas, dock, dockCapable;
+    boolean hello, atlas, dock, dockCapable, directoryUI;
     String journeyReason = "", lastSizes = "";
 
     boolean accept() {
@@ -545,6 +545,7 @@ public final class Archipelago extends JavaPlugin implements PluginMessageListen
         s.lastSizes = imports.sizes(p);
         s.atlas = w.fields().contains("ATLAS4");
         s.dockCapable = s.atlas && w.fields().contains("DOCK7");
+        s.directoryUI = s.dockCapable && w.fields().contains("PLAYERS1");
         s.dock = s.dockCapable && !w.fields().contains("INVENTORY");
         menu.dismiss(uid);
         return List.of(
@@ -552,6 +553,7 @@ public final class Archipelago extends JavaPlugin implements PluginMessageListen
             "2",
             "2",
             "CLAIM MAP PASSPORT SURVEY JOURNEY ATLAS4 DOCK7"
+                + (p.hasPermission("archipelago.admin.panel") ? " PLAYERS1" : "")
                 + (natural() ? " NATURAL" : "")
                 + (getConfig().getBoolean("transfer.enabled", true)
                     ? (imports.generator.enabled
@@ -1161,8 +1163,8 @@ public final class Archipelago extends JavaPlugin implements PluginMessageListen
               case "worldgen" -> "status verify setup repair info";
               case "islands" -> admin ? "prepare scan list stats info preview rescan name" : "";
               case "admin" ->
-                  "menu create grant revoke cooldown playtime request island queue cancel reload"
-                      + " audit moderate description";
+                  "menu players create grant revoke cooldown playtime request island queue cancel"
+                      + " reload audit moderate description";
               case "island" -> "info rename description motto color option";
               case "member" -> "add remove role";
               case "request" -> "create status";

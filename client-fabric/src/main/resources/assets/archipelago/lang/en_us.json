@@ -276,5 +276,16 @@
   "arch.GENERATOR_MISSING": "The admin needs to install the Fabric generator.",
   "arch.GENERATOR_PROFILE": "Your world generation mods differ from the server.",
   "arch.regenPaused": "Paused · busy server",
-  "arch.regenSlow": "Generating at reduced speed"
+  "arch.regenSlow": "Generating at reduced speed",
+  "arch.playerList": "Players",
+  "arch.serverMenu": "Server",
+  "arch.findName": "Search by name",
+  "arch.findGo": "Search",
+  "arch.skipBuild": "Skip",
+  "arch.shortHours": "h",
+  "arch.buildOn": "Build now",
+  "arch.buildDefault": "Default rules",
+  "arch.adminTools": "Admin commands",
+  "arch.auditLog": "Audit log",
+  "arch.spawnBuild": "Spawn building"
 }

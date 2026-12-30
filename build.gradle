@@ -1,7 +1,7 @@
 subprojects {
     apply plugin: 'java'
     group='arch'
-    version='0.3.0-rc13'
+    version='0.3.0-rc14'
     repositories { mavenCentral() }
     java.toolchain.languageVersion=JavaLanguageVersion.of(25)
     tasks.withType(JavaCompile).configureEach { options.encoding='UTF-8' }
@@ -135,13 +135,13 @@ tasks.register('verifyDistribution') {
 tasks.register('release', Zip) {
     dependsOn 'verifyDistribution',':core:installer'
     destinationDirectory = layout.projectDirectory.dir('dist')
-    archiveFileName = 'ARCHIPELAGO-0.3.0-rc13-26.2.zip'
+    archiveFileName = 'ARCHIPELAGO-0.3.0-rc14-26.2.zip'
     preserveFileTimestamps = false
     reproducibleFileOrder = true
     includeEmptyDirs = false
     from('.') {
         exclude '**/*.java','**/*.env','**/*.db','**/*mapping.txt'
-        include 'README.md','CHANGELOG.md','MIGRATION.md','TEST_REPORT.md','THIRD_PARTY_NOTICES.md','RELEASE_NOTES.md','LICENSE','docs/update/rc11-*.png','docs/update/rc10-*.png','docs/update/rc5-dock.png','docs/update/rc5-commons.png','docs/update/rc5-captain.png','docs/update/rc3-tab.png','docs/update/rc4-title.png','docs/banner.png','docs/*.md','examples/**'
+        include 'README.md','CHANGELOG.md','MIGRATION.md','TEST_REPORT.md','THIRD_PARTY_NOTICES.md','RELEASE_NOTES.md','LICENSE','docs/update/rc14-*.png','docs/update/rc11-*.png','docs/update/rc10-*.png','docs/update/rc5-dock.png','docs/update/rc5-commons.png','docs/update/rc5-captain.png','docs/update/rc3-tab.png','docs/update/rc4-title.png','docs/banner.png','docs/*.md','examples/**'
         include 'dist/ArchipelagoGenerator-26.2.jar','dist/ARCHIPELAGO-*.jar','dist/HavenRules-26.2.jar','dist/TideWatch-26.2.jar','dist/HarbourRadio-26.2.jar','dist/IslandPost-26.2.jar','dist/HarbourChat-26.2.jar','dist/TideBrews-26.2.jar','dist/SHA256SUMS.txt','bootstrap/*','core/src/main/resources/worldgen.lock.json'
         filesMatching('bootstrap/start.sh') { permissions { unix('rwxr-xr-x') } }
 

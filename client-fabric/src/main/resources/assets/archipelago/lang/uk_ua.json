@@ -276,5 +276,16 @@
   "arch.GENERATOR_MISSING": "Адміністратор має встановити генератор Fabric.",
   "arch.GENERATOR_PROFILE": "Набір модів генерації відрізняється від сервера.",
   "arch.regenPaused": "Пауза · сервер зайнятий",
-  "arch.regenSlow": "Генерацію сповільнено"
+  "arch.regenSlow": "Генерацію сповільнено",
+  "arch.playerList": "Гравці",
+  "arch.serverMenu": "Сервер",
+  "arch.findName": "Нік або частина",
+  "arch.findGo": "Знайти",
+  "arch.skipBuild": "Без",
+  "arch.shortHours": "год",
+  "arch.buildOn": "Будувати відразу",
+  "arch.buildDefault": "За правилами",
+  "arch.adminTools": "Команди адміна",
+  "arch.auditLog": "Журнал",
+  "arch.spawnBuild": "Будівництво на спавні"
 }
